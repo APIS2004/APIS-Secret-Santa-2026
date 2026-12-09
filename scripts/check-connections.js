@@ -36,7 +36,21 @@ async function checkS3() {
   return `${names.length} bucket(s)${names.length ? ": " + names.join(", ") : ""}`;
 }
 
-const checks = { Postgres: checkPostgres, "Neon Auth JWKS": checkJwks, "S3 storage": checkS3 };
+async function checkRender() {
+  const res = await fetch("https://api.render.com/v1/owners?limit=20", {
+    headers: { Authorization: `Bearer ${process.env.RENDER_API_KEY}`, Accept: "application/json" },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const owners = await res.json();
+  return owners.map((o) => `${o.owner.name} (${o.owner.id})`).join(", ");
+}
+
+const checks = {
+  Postgres: checkPostgres,
+  "Neon Auth JWKS": checkJwks,
+  "S3 storage": checkS3,
+  "Render API": checkRender,
+};
 let failed = false;
 for (const [name, fn] of Object.entries(checks)) {
   try {
