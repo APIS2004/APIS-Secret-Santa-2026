@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import logo from '../assets/apis-logo.png'
 
 export function Logo({ className = 'h-10' }: { className?: string }) {
-  return <img src={logo} alt="APIS India Limited" className={`${className} w-auto select-none`} draggable={false} />
+  return <img src={logo} alt="APIS India Limited" className={`${className} w-auto max-w-none shrink-0 self-start object-contain select-none`} draggable={false} />
 }
 
 /** The APIS bee, drawn to match the logo mascot: honey body, navy stripes, glassy wings. */

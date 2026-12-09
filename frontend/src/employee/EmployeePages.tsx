@@ -55,7 +55,7 @@ export function Panel({ children, className = '' }: { children: ReactNode; class
   )
 }
 
-export function RequestLink({ intro }: { intro?: ReactNode }) {
+export function RequestLink({ intro, stack }: { intro?: ReactNode; stack?: boolean }) {
   const [email, setEmail] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -77,9 +77,9 @@ export function RequestLink({ intro }: { intro?: ReactNode }) {
     <div className="space-y-3">
       {intro}
       {msg ? <Alert tone="success">{msg}</Alert> : (
-        <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
+        <form onSubmit={submit} className={`flex flex-col gap-2 ${stack ? '' : 'sm:flex-row'}`}>
           <input className={inputCls} type="email" required placeholder="name@apisindia.com" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Official email" />
-          <Button type="submit" variant="primary" busy={busy} className="shrink-0">Email me a link</Button>
+          <Button type="submit" variant="primary" busy={busy} className="shrink-0 py-2.5">Email me a link</Button>
         </form>
       )}
       {err && <Alert tone="error">{err}</Alert>}
@@ -115,7 +115,7 @@ export function Home() {
         <Panel className="rise-2 sm:col-span-2">
           <h2 className="font-display text-lg font-semibold text-navy-900">Already signed up?</h2>
           <p className="mt-1 text-sm text-slate-600">We will email you a private link to see or change your details.</p>
-          <div className="mt-4"><RequestLink /></div>
+          <div className="mt-4"><RequestLink stack /></div>
         </Panel>
       </div>
       <ol className="rise rise-3 mt-8 grid gap-4 text-sm sm:grid-cols-4">
