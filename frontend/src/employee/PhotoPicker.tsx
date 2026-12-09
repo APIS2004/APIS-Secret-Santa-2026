@@ -49,7 +49,7 @@ export function PhotoPicker({ value, onChange }: { value: string | null; onChang
           <img src={value} alt="Your gift idea" className="h-24 w-24 rounded-xl object-cover shadow-sm" />
           <div className="text-sm">
             <p className="font-semibold text-navy-900">Looks good.</p>
-            <p className="text-slate-600">Your Secret Santa will see this picture in their email.</p>
+            <p className="text-slate-600">It will be saved with your gift wishes.</p>
             <div className="mt-2 flex gap-3">
               <button type="button" className="font-semibold text-navy-700 underline decoration-dotted underline-offset-4" onClick={() => input.current?.click()}>Change</button>
               <button type="button" className="font-semibold text-holly-700 underline decoration-dotted underline-offset-4" onClick={() => onChange(null)}>Remove</button>

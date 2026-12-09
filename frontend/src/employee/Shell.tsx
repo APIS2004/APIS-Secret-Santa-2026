@@ -23,7 +23,7 @@ export function Shell({ children, title, lead, countdownTo }: { children: ReactN
           )}
         </div>
         <svg className="absolute inset-x-0 bottom-[-1px] h-10 w-full text-paper" viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 40V22c60-8 90 6 150 2s80-16 140-14 90 14 150 12 70-18 130-16 100 16 160 14 80-14 140-12 90 12 150 10 60-12 130-8V40z" fill="currentColor" />
+          <path d="M0 40V22c60-8 90 6 150 2s80-16 140-14 90 14 150 12 70-18 130-16 100 16 160 14 80-14 140-12 90 12 150 10 60-12 180-8V40z" fill="currentColor" />
         </svg>
       </header>
       <main className="relative mx-auto -mt-12 max-w-5xl px-5 pb-12">{children}</main>

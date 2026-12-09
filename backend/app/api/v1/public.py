@@ -33,7 +33,7 @@ def form_info(db: Session = Depends(get_db)):
     return {
         "title": s.title,
         "open": is_open(s),
-        "closes_at": s.closes_at,
+        "closes_at": as_utc(s.closes_at),
         "event_date": s.event_date,
         "gift_budget": s.gift_budget,
         "venue": s.venue,

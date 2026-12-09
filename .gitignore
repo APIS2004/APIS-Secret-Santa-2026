@@ -35,3 +35,7 @@ Thumbs.db
 # Local dev artefacts
 backend/outbox/
 *.db
+
+# Local screenshots and preview config
+screenshots/
+.claude/launch.json

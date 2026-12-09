@@ -77,15 +77,15 @@ export default function Portal() {
     <div className="min-h-full bg-paper">
       <header className="sticky top-0 z-30 border-b border-white/10 bg-navy-900 text-white">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-5 py-3">
-          <Logo className="h-9" />
+          <Logo className="h-8 sm:h-9" />
           <div className="min-w-0 flex-1">
-            <p className="font-display truncate text-lg font-semibold leading-tight">{s?.title ?? 'Secret Santa'}</p>
+            <p className="font-display truncate text-base font-semibold leading-tight sm:text-lg">{s?.title ?? 'Secret Santa'}</p>
             <p className="flex items-center gap-2 text-xs text-navy-300">
-              <span className="live-dot h-2 w-2 rounded-full bg-pine-600" /> Live{lastSync ? `, updated ${lastSync.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''}
+              <span className="live-dot h-2 w-2 shrink-0 rounded-full bg-pine-600" /> Live<span className="hidden sm:inline">{lastSync ? `, updated ${lastSync.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''}</span>
             </p>
           </div>
           <span className="hidden text-sm text-navy-100 sm:inline">{user.name}</span>
-          <button className="rounded-lg px-3 py-1.5 text-sm font-semibold text-navy-100 hover:bg-white/10" onClick={() => setPwOpen(true)}>Password</button>
+          <button className="hidden rounded-lg px-3 py-1.5 text-sm font-semibold text-navy-100 hover:bg-white/10 sm:block" onClick={() => setPwOpen(true)}>Password</button>
           <button className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold hover:bg-white/20" onClick={logout}>Sign out</button>
         </div>
       </header>
@@ -132,9 +132,9 @@ export default function Portal() {
             <div className="grid items-start gap-6 xl:grid-cols-[1fr_280px]">
               <section className="overflow-hidden rounded-2xl border border-paper-200 bg-white shadow-[0_8px_24px_-16px_rgba(20,33,61,.25)]">
                 <div className="flex flex-wrap items-center gap-3 border-b border-paper-200 p-4">
-                  <h2 className="font-display mr-auto text-lg font-semibold text-navy-900">Registrations</h2>
-                  <input className={`${inputCls} w-56`} placeholder="Search name, ID, email..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
-                  <select className={`${inputCls} w-44`} value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Filter by department">
+                  <h2 className="font-display w-full text-lg font-semibold text-navy-900 sm:mr-auto sm:w-auto">Registrations</h2>
+                  <input className={`${inputCls.replace('w-full ', '')} w-full sm:w-64`} placeholder="Search name, ID, email..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
+                  <select className={`${inputCls.replace('w-full ', '')} w-full sm:w-48`} value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Filter by department">
                     <option value="">All departments</option>
                     {depts.map(([d]) => <option key={d}>{d}</option>)}
                   </select>

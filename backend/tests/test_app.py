@@ -90,6 +90,8 @@ def test_settings_close_form_and_departments(client):
     client.put("/api/v1/admin/settings", json={"is_open": False})
     assert TestClient(app).get("/api/v1/public/form").json()["open"] is False
     assert submit(entry(code="APIS102", email="b@apisindia.com")).status_code == 409
+    r = client.put("/api/v1/admin/settings", json={"closes_at": "2030-12-14T18:00:00+05:30"})
+    assert r.json()["closes_at"].startswith("2030-12-14T12:30:00")  # stored and returned as UTC
     client.put("/api/v1/admin/settings", json={"is_open": True, "closes_at": "2020-01-01T10:00:00+05:30"})
     assert TestClient(app).get("/api/v1/public/form").json()["open"] is False
 

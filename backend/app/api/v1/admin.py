@@ -3,7 +3,7 @@
 import io
 import re
 import zipfile
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import StreamingResponse
@@ -16,7 +16,7 @@ from app.api.v1.public import departments, is_open, norm_code
 from app.core.config import get_settings
 from app.database import get_db
 from app.deps import AdminContext, any_admin, hr_admin
-from app.models import Entry, FormSettings
+from app.models import Entry, FormSettings, as_utc
 from app.services.audit import audit
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -33,7 +33,7 @@ def entry_out(e: Entry) -> dict:
 
 def settings_out(s: FormSettings) -> dict:
     return {
-        "title": s.title, "is_open": s.is_open, "accepting": is_open(s), "closes_at": s.closes_at,
+        "title": s.title, "is_open": s.is_open, "accepting": is_open(s), "closes_at": as_utc(s.closes_at),
         "event_date": s.event_date, "gift_budget": s.gift_budget, "venue": s.venue, "note": s.note,
         "departments": departments(s), "email_domain": s.email_domain or "",
         "form_url": get_settings().public_base_url.rstrip("/") + "/",
@@ -180,6 +180,8 @@ def update_settings(body: SettingsIn, ctx: AdminContext = Depends(hr_admin), db:
             if d and d not in seen:
                 seen.append(d)
         data["departments"] = "\n".join(seen) or None
+    if data.get("closes_at") is not None and data["closes_at"].tzinfo is not None:
+        data["closes_at"] = data["closes_at"].astimezone(timezone.utc)  # store UTC on every database
     if "email_domain" in data:
         data["email_domain"] = (data["email_domain"] or "").strip().lower().lstrip("@") or None
     for k, v in data.items():
