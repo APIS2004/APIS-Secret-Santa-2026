@@ -53,7 +53,7 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
 
   // HR signs in.
   await page.goto('/admin/login')
-  await page.getByLabel('Work email', { exact: true }).fill(E2E_ADMIN.email)
+  await page.getByLabel('Work email').fill(E2E_ADMIN.email)
   await page.getByLabel('Password').fill(E2E_ADMIN.password)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { name: 'Get Secret Santa running' })).toBeVisible()
@@ -84,12 +84,12 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
     const ctx = await browser.newContext()
     const e = await ctx.newPage()
     await e.goto('/register')
-    await e.getByLabel('Employee ID', { exact: true }).fill(p.code)
-    await e.getByLabel('Full name', { exact: true }).fill(p.name)
-    await e.getByLabel('Work email', { exact: true }).fill(p.email)
-    await e.getByLabel('Department', { exact: true }).selectOption(p.dept)
+    await e.getByLabel('Employee ID').fill(p.code)
+    await e.getByLabel('Full name').fill(p.name)
+    await e.getByLabel('Work email').fill(p.email)
+    await e.getByRole('combobox', { name: /^Department/ }).selectOption(p.dept)
     await e.getByRole('button', { name: 'Books' }).click()
-    await e.getByLabel('Please avoid', { exact: true }).fill('No chocolate please')
+    await e.getByLabel('Please avoid').fill('No chocolate please')
     if (p === PEOPLE[0]) {
       await e.getByLabel('Photo of a gift idea').setInputFiles({ name: 'idea.png', mimeType: 'image/png', buffer: PNG })
       await expect(e.getByText('Looks good.')).toBeVisible()
@@ -105,10 +105,10 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
   // Registering twice does not create a duplicate.
   const dup = await browser.newPage()
   await dup.goto('/register')
-  await dup.getByLabel('Employee ID', { exact: true }).fill(PEOPLE[0].code.toLowerCase())
-  await dup.getByLabel('Full name', { exact: true }).fill(PEOPLE[0].name)
-  await dup.getByLabel('Work email', { exact: true }).fill(PEOPLE[0].email.toUpperCase())
-  await dup.getByLabel('Department', { exact: true }).selectOption(PEOPLE[0].dept)
+  await dup.getByLabel('Employee ID').fill(PEOPLE[0].code.toLowerCase())
+  await dup.getByLabel('Full name').fill(PEOPLE[0].name)
+  await dup.getByLabel('Work email').fill(PEOPLE[0].email.toUpperCase())
+  await dup.getByRole('combobox', { name: /^Department/ }).selectOption(PEOPLE[0].dept)
   await dup.getByRole('checkbox').check()
   await dup.getByRole('button', { name: 'Register', exact: true }).click()
   await expect(dup.getByRole('heading', { name: "You're already registered" })).toBeVisible()
@@ -117,7 +117,7 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
   // HR sees everyone live, waiting for confirmation, with the photo.
   await page.goto('/admin/registrations')
   for (const p of PEOPLE) await expect(page.getByRole('cell', { name: p.name })).toBeVisible()
-  await expect(page.getByText('Waiting', { exact: true })).toHaveCount(3)
+  await expect(page.getByText('Waiting')).toHaveCount(3)
   await page.getByRole('row', { name: new RegExp(PEOPLE[0].name) }).getByRole('button', { name: /Open/ }).click()
   await expect(page.getByRole('dialog').getByAltText(`Gift idea from ${PEOPLE[0].name}`)).toBeVisible()
   await shot(page, '05-registration-detail')
@@ -138,7 +138,7 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
     await ctx.close()
   }
   await page.reload()
-  await expect(page.getByText('Confirmed', { exact: true })).toHaveCount(3)
+  await expect(page.getByText('Confirmed')).toHaveCount(3)
 
   // HR closes registration and runs the draw.
   await page.goto('/admin/event')
@@ -179,7 +179,7 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
 
   // The dashboard reflects it all.
   await page.goto('/admin')
-  await expect(page.getByText('Released', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Released').first()).toBeVisible()
   await shot(page, '09-dashboard-released')
 })
 
