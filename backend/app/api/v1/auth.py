@@ -9,8 +9,8 @@ from app.core.config import get_settings
 from app.core.ratelimit import limit
 from app.core.security import hash_password, password_problem, verify_password
 from app.database import get_db
-from app.deps import AdminContext, any_admin, clear_session, client_ip, create_session, super_admin
-from app.models import AdminUser, AuthSession, Role, as_utc, utcnow
+from app.deps import AdminContext, any_admin, clear_session, client_ip, create_session
+from app.models import AdminUser, AuthSession, as_utc, utcnow
 from app.services.audit import audit
 
 router = APIRouter(tags=["auth"])
@@ -27,7 +27,6 @@ def admin_out(u: AdminUser) -> dict:
         "email": u.email,
         "name": u.name,
         "role": u.role,
-        "can_view_assignments": u.can_view_assignments or u.role == Role.SUPER_ADMIN,
         "is_active": u.is_active,
         "last_login_at": u.last_login_at,
     }
@@ -58,7 +57,7 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
     user.failed_logins = 0
     user.locked_until = None
     user.last_login_at = utcnow()
-    sess = create_session(db, response, request, kind="admin", admin_user_id=user.id)
+    sess = create_session(db, response, request, admin_user_id=user.id)
     audit(db, "auth.login", actor_type="admin", actor_id=user.id, actor_label=email, ip=ip)
     db.commit()
     return {"user": admin_out(user), "csrf_token": sess.csrf_token}
@@ -66,7 +65,7 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
 
 @router.post("/auth/logout")
 def logout(request: Request, response: Response, ctx: AdminContext = Depends(any_admin), db: Session = Depends(get_db)):
-    clear_session(db, request, response, "admin")
+    clear_session(db, request, response)
     audit(db, "auth.logout", **ctx.audit_kwargs)
     db.commit()
     return {"ok": True}
@@ -97,74 +96,3 @@ def change_password(body: PasswordChangeIn, request: Request, ctx: AdminContext 
     audit(db, "auth.password_changed", **ctx.audit_kwargs)
     db.commit()
     return {"ok": True}
-
-
-# ------------------------------------------------------------------ admin users (super admin)
-
-
-class AdminCreateIn(BaseModel):
-    email: EmailStr
-    name: str
-    role: str = Role.HR_ADMIN
-    password: str
-    can_view_assignments: bool = False
-
-
-class AdminUpdateIn(BaseModel):
-    name: str | None = None
-    role: str | None = None
-    is_active: bool | None = None
-    can_view_assignments: bool | None = None
-    password: str | None = None
-
-
-@router.get("/admin-users")
-def list_admins(ctx: AdminContext = Depends(super_admin), db: Session = Depends(get_db)):
-    return [admin_out(u) for u in db.scalars(select(AdminUser).order_by(AdminUser.id))]
-
-
-@router.post("/admin-users")
-def create_admin(body: AdminCreateIn, ctx: AdminContext = Depends(super_admin), db: Session = Depends(get_db)):
-    if body.role not in Role.ALL:
-        raise HTTPException(400, "Unknown role.")
-    if problem := password_problem(body.password):
-        raise HTTPException(400, problem)
-    email = body.email.lower()
-    if db.scalar(select(AdminUser.id).where(func.lower(AdminUser.email) == email)):
-        raise HTTPException(409, "An account with this email already exists.")
-    u = AdminUser(email=email, name=body.name.strip(), role=body.role, password_hash=hash_password(body.password),
-                  can_view_assignments=body.can_view_assignments)
-    db.add(u)
-    db.flush()
-    audit(db, "admin_user.created", entity="admin_user", entity_id=u.id,
-          details={"email": email, "role": body.role, "can_view_assignments": body.can_view_assignments}, **ctx.audit_kwargs)
-    db.commit()
-    return admin_out(u)
-
-
-@router.patch("/admin-users/{user_id}")
-def update_admin(user_id: int, body: AdminUpdateIn, ctx: AdminContext = Depends(super_admin), db: Session = Depends(get_db)):
-    u = db.get(AdminUser, user_id)
-    if u is None:
-        raise HTTPException(404, "User not found.")
-    changes = body.model_dump(exclude_unset=True)
-    if "role" in changes and changes["role"] not in Role.ALL:
-        raise HTTPException(400, "Unknown role.")
-    if u.id == ctx.user.id and (changes.get("is_active") is False or changes.get("role", Role.SUPER_ADMIN) != Role.SUPER_ADMIN):
-        raise HTTPException(400, "You cannot demote or disable your own account.")
-    if "password" in changes:
-        if problem := password_problem(changes["password"]):
-            raise HTTPException(400, problem)
-        u.password_hash = hash_password(changes.pop("password"))
-        u.failed_logins = 0
-        u.locked_until = None
-        changes["password"] = "(reset)"
-    for k, v in changes.items():
-        if k != "password":
-            setattr(u, k, v.strip() if isinstance(v, str) else v)
-    if changes.get("is_active") is False or "password" in changes:
-        for s in db.scalars(select(AuthSession).where(AuthSession.admin_user_id == u.id)):
-            db.delete(s)
-    audit(db, "admin_user.updated", entity="admin_user", entity_id=u.id, details=changes, **ctx.audit_kwargs)
-    db.commit()
-    return admin_out(u)

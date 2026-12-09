@@ -1,5 +1,0 @@
-This is a test email from the {{ event_name }} system. If you received it, email delivery is configured correctly.
-
-Regards,
-APIS HR Team
-APIS India Limited

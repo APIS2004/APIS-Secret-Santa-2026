@@ -18,43 +18,15 @@ class Settings(BaseSettings):
     environment: str = "development"  # development | production | test
     database_url: str = "sqlite:///./dev.db"
 
-    # Public base URL used in email links, e.g. https://santa.example.com
+    # Public address of the site (shown to HR as the link to share)
     public_base_url: str = "http://localhost:5173"
 
     # Sessions
     admin_session_hours: int = 8
-    employee_session_days: int = 14
-    invite_token_days: int = 10
-    login_link_minutes: int = 60
 
     # Login protection
     max_failed_logins: int = 5
     lockout_minutes: int = 15
-
-    # Email
-    email_provider: str = "outbox"  # outbox | smtp | gmail
-    gmail_client_id: str = ""
-    gmail_client_secret: str = ""
-    gmail_refresh_token: str = ""
-    email_outbox_dir: str = str(BACKEND_DIR / "outbox")
-    email_from_address: str = "secretsanta@example.com"
-    email_from_name: str = "APIS HR Team"
-    email_reply_to: str = ""
-    # When set, every outgoing email is redirected here (UAT / testing safety).
-    email_redirect_to: str = ""
-    smtp_host: str = ""
-    smtp_port: int = 587
-    smtp_username: str = ""
-    smtp_password: str = ""
-    smtp_use_starttls: bool = True
-    email_send_per_tick: int = 40
-    email_max_attempts: int = 4
-
-    # Background worker
-    run_worker: bool = True
-    worker_interval_seconds: int = 30
-    # Shared secret for an external scheduler to trigger /api/v1/internal/tick
-    cron_secret: str = ""
 
     # First admin, created at startup when no admin exists
     bootstrap_admin_email: str = ""

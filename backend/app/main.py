@@ -7,13 +7,12 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select, text
 
-from app.api.v1 import assignments, auth, emails, employees, events, public, registrations, reports
+from app.api.v1 import admin, auth, public
 from app.core.config import get_settings
 from app.core.security import hash_password, password_problem
 from app.database import SessionLocal
 from app.models import AdminUser, Role
 from app.services.audit import audit
-from app.worker import Worker
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("santa")
@@ -30,7 +29,7 @@ def bootstrap_admin() -> None:
             log.error("BOOTSTRAP_ADMIN_PASSWORD rejected: %s", problem)
             return
         db.add(AdminUser(email=s.bootstrap_admin_email.lower(), name=s.bootstrap_admin_name, role=Role.SUPER_ADMIN,
-                         password_hash=hash_password(s.bootstrap_admin_password), can_view_assignments=True))
+                         password_hash=hash_password(s.bootstrap_admin_password)))
         audit(db, "admin_user.bootstrapped", details={"email": s.bootstrap_admin_email.lower()})
         db.commit()
         log.info("Created bootstrap super admin")
@@ -38,15 +37,8 @@ def bootstrap_admin() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    settings = get_settings()
     bootstrap_admin()
-    worker = None
-    if settings.run_worker:
-        worker = Worker()
-        worker.start()
     yield
-    if worker:
-        worker.stop()
 
 
 def create_app() -> FastAPI:
@@ -79,7 +71,7 @@ def create_app() -> FastAPI:
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         return response
 
-    for r in (auth, employees, events, registrations, assignments, emails, reports, public):
+    for r in (auth, public, admin):
         app.include_router(r.router, prefix="/api/v1")
 
     @app.get("/api/health")

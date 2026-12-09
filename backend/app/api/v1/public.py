@@ -1,290 +1,119 @@
-"""Public self-registration through one shared link. Duplicate-safe by employee ID and email."""
+"""The registration form employees open from the link HR emails. No login."""
 
-import base64
-import binascii
-from datetime import timedelta
+import re
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api.v1.common import decode_image, form_settings, ist
 from app.core.ratelimit import limit
-from app.core.security import hash_token
 from app.database import get_db
 from app.deps import client_ip
-from app.models import AccessToken, Employee, Event, EventStatus, Feedback, Registration, RegStatus, as_utc, utcnow
+from app.models import Entry, FormSettings, as_utc, utcnow
 from app.services.audit import audit
-from app.services.eligibility import ineligibility_reasons
-from app.services.email.service import enqueue
-from app.services.event_flow import registration_is_open
 
-router = APIRouter(prefix="/public", tags=["public registration"])
-
-PUBLIC_STATES = (
-    EventStatus.APPROVED, EventStatus.REGISTRATION_OPEN, EventStatus.REGISTRATION_CLOSED, EventStatus.PARTICIPANTS_APPROVED,
-    EventStatus.ASSIGNMENTS_GENERATED, EventStatus.ASSIGNMENTS_RELEASED,
-)
+router = APIRouter(prefix="/public", tags=["public"])
 
 
-def _split(v: str | None) -> list[str]:
-    return [x.strip() for x in (v or "").split(",") if x.strip()]
+def departments(s: FormSettings) -> list[str]:
+    return [d.strip() for d in (s.departments or "").splitlines() if d.strip()]
 
 
-def public_event(db: Session) -> Event | None:
-    return db.scalar(select(Event).where(Event.status.in_(PUBLIC_STATES)).order_by(Event.id.desc()).limit(1))
+def is_open(s: FormSettings) -> bool:
+    return bool(s.is_open) and (s.closes_at is None or as_utc(s.closes_at) > utcnow())
 
 
-@router.get("/event")
-def get_public_event(db: Session = Depends(get_db)):
-    event = public_event(db)
-    if event is None:
-        return {"event": None}
+@router.get("/form")
+def form_info(db: Session = Depends(get_db)):
+    s = form_settings(db)
+    db.commit()
     return {
-        "event": {
-            "name": event.name,
-            "event_date": event.event_date,
-            "registration_start": event.registration_start,
-            "registration_end": event.registration_end,
-            "assignment_release_at": event.assignment_release_at,
-            "gift_budget": event.gift_budget,
-            "venue": event.venue,
-            "instructions": event.instructions,
-            "status": event.status,
-            "registration_open": registration_is_open(event),
-            "allowed_email_domains": _split(event.allowed_email_domains),
-            "departments": _split(event.departments),
-            "locations": _split(event.eligible_locations),
-            "require_email_verification": event.require_email_verification,
-        }
+        "title": s.title,
+        "open": is_open(s),
+        "closes_at": s.closes_at,
+        "event_date": s.event_date,
+        "gift_budget": s.gift_budget,
+        "venue": s.venue,
+        "note": s.note,
+        "departments": departments(s),
+        "email_domain": s.email_domain or None,
     }
 
 
-def _ics_text(v: str) -> str:
-    return v.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
-
-
-@router.get("/event.ics")
-def event_calendar(db: Session = Depends(get_db)):
-    """All-day calendar entry for the gift exchange (no time is guessed)."""
-    event = public_event(db)
-    if event is None or event.event_date is None:
-        raise HTTPException(404, "No gift exchange date yet.")
-    day = event.event_date
-    desc = "Bring your wrapped gift, labelled with your colleague's name."
-    if event.gift_budget:
-        desc += f" Budget: {event.gift_budget}."
-    lines = [
-        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//APIS India Limited//Secret Santa//EN", "CALSCALE:GREGORIAN",
-        "BEGIN:VEVENT", f"UID:secret-santa-{event.id}@apisindia.com", f"DTSTAMP:{utcnow():%Y%m%dT%H%M%SZ}",
-        f"DTSTART;VALUE=DATE:{day:%Y%m%d}", f"DTEND;VALUE=DATE:{day + timedelta(days=1):%Y%m%d}",
-        f"SUMMARY:{_ics_text(event.name + ': gift exchange')}", f"DESCRIPTION:{_ics_text(desc)}",
-    ]
-    if event.venue:
-        lines.append(f"LOCATION:{_ics_text(event.venue)}")
-    lines += ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Secret Santa gift exchange tomorrow", "TRIGGER:-PT15H",
-              "END:VALARM", "END:VEVENT", "END:VCALENDAR"]
-    return Response("\r\n".join(lines) + "\r\n", media_type="text/calendar; charset=utf-8",
-                    headers={"Content-Disposition": 'attachment; filename="secret-santa-gift-exchange.ics"'})
-
-
-class SelfRegistrationIn(BaseModel):
+class EntryIn(BaseModel):
     employee_code: str = Field(min_length=1, max_length=64)
     name: str = Field(min_length=2, max_length=200)
     email: EmailStr
+    phone: str | None = Field(None, max_length=32)
     department: str = Field(min_length=1, max_length=120)
     designation: str | None = Field(None, max_length=120)
-    location: str | None = Field(None, max_length=120)
-    gift_preference: str | None = Field(None, max_length=500)
-    interests: str | None = Field(None, max_length=2000)
-    avoid: str | None = Field(None, max_length=2000)
-    wishlist: str | None = Field(None, max_length=2000)
-    gift_image: str | None = Field(None, max_length=2_000_000)  # data URL, compressed in the browser
-    consent: bool
-    website: str | None = None  # honeypot: humans leave it empty
+    gift_wish: str = Field(min_length=2, max_length=1000)
+    interests: str | None = Field(None, max_length=1000)
+    avoid: str | None = Field(None, max_length=1000)
+    gift_link: str | None = Field(None, max_length=1000)
+    gift_image: str | None = Field(None, max_length=2_000_000)
+    website: str | None = None  # honeypot: humans never fill this
 
 
-MAX_IMAGE_BYTES = 1_200_000
-_IMAGE_MAGIC = ((b"\xff\xd8\xff", "image/jpeg"), (b"\x89PNG\r\n\x1a\n", "image/png"))
-
-
-def decode_image(data_url: str | None) -> tuple[bytes, str] | None:
-    """Accept a data URL holding a JPEG, PNG or WebP; trust the bytes, not the declared type."""
-    if not data_url:
-        return None
-    try:
-        payload = base64.b64decode(data_url.split(",", 1)[-1], validate=True)
-    except (binascii.Error, ValueError) as e:
-        raise HTTPException(400, "The photo could not be read. Please choose another picture.") from e
-    if len(payload) > MAX_IMAGE_BYTES:
-        raise HTTPException(400, "The photo is too large. Please choose a smaller picture.")
-    for magic, mime in _IMAGE_MAGIC:
-        if payload.startswith(magic):
-            return payload, mime
-    if payload[:4] == b"RIFF" and payload[8:12] == b"WEBP":
-        return payload, "image/webp"
-    raise HTTPException(400, "Please upload a JPG, PNG or WebP photo.")
-
-
-def _clean(v: str | None) -> str | None:
+def clean(v: str | None) -> str | None:
     v = (v or "").strip()
     return v or None
 
 
-@router.post("/register")
-def self_register(body: SelfRegistrationIn, request: Request, db: Session = Depends(get_db)):
-    limit(request, "public_register", 120, 600)  # office NAT: many employees share one IP
+def norm_code(v: str) -> str:
+    return re.sub(r"\s+", "", v).upper()
+
+
+def duplicate_message(existing: Entry, code: str) -> str:
+    which = "employee ID" if existing.employee_code == code else "email address"
+    return (f"This {which} is already registered (on {ist(existing.created_at)}). "
+            "Each person can register only once. If something needs to change, please contact the HR team.")
+
+
+@router.post("/entries")
+def submit(body: EntryIn, request: Request, db: Session = Depends(get_db)):
+    limit(request, "public_submit", 60, 600)
     if body.website:
-        return {"status": "registered", "message": "Thank you."}  # silently drop bots
+        return {"ok": True}  # silently drop bots
+    s = form_settings(db)
+    if not is_open(s):
+        raise HTTPException(409, "Registration is closed.")
+    code, email = norm_code(body.employee_code), body.email.strip().lower()
+    if not code:
+        raise HTTPException(400, "Please enter your employee ID.")
+    domain = (s.email_domain or "").strip().lower().lstrip("@")
+    if domain and not email.endswith("@" + domain):
+        raise HTTPException(400, f"Please use your official email address (@{domain}).")
+    depts = departments(s)
+    if depts and body.department.strip() not in depts:
+        raise HTTPException(400, "Please choose your department from the list.")
+    link = clean(body.gift_link)
+    if link and not re.match(r"^https?://", link, re.I):
+        link = "https://" + link
     image = decode_image(body.gift_image)
-    if not body.consent:
-        raise HTTPException(400, "Please confirm that you want to take part.")
-    current = public_event(db)
-    event = db.scalar(select(Event).where(Event.id == current.id).with_for_update()) if current else None
-    if event is None or not registration_is_open(event):
-        raise HTTPException(409, "Registration is not open right now.")
 
-    email = body.email.lower().strip()
-    code = body.employee_code.strip().upper()
-    domains = [d.lower() for d in _split(event.allowed_email_domains)]
-    if domains and email.rsplit("@", 1)[-1] not in domains:
-        raise HTTPException(400, f"Please use your official email address ({', '.join('@' + d for d in domains)}).")
-
-    by_code = db.scalar(select(Employee).where(func.upper(Employee.employee_code) == code))
-    by_email = db.scalar(select(Employee).where(func.lower(Employee.email) == email))
-    if by_email is not None and by_email.employee_code.upper() != code:
-        raise HTTPException(409, "This email is already used with a different employee ID. Please check your details or contact HR.")
-    if by_code is not None and by_code.email and by_code.email.lower() != email:
-        raise HTTPException(409, "This employee ID is registered with a different email. Please check your details or contact HR.")
-    if by_code is None and event.require_master_match:
-        raise HTTPException(409, "We could not find this employee ID in the HR records. Please contact HR.")
-
-    locations = _split(event.eligible_locations)
-    location = _clean(body.location) or (locations[0] if len(locations) == 1 else None)
-    emp = by_code
-    if emp is None:
-        emp = Employee(employee_code=code, name=body.name.strip(), email=email, department=body.department.strip(),
-                       designation=_clean(body.designation), location=location, employment_status="Active", source="self")
-        db.add(emp)
+    existing = db.scalar(select(Entry).where(or_(Entry.employee_code == code, func.lower(Entry.email) == email)))
+    if existing:
+        raise HTTPException(409, duplicate_message(existing, code))
+    entry = Entry(
+        employee_code=code, name=" ".join(body.name.split()), email=email, phone=clean(body.phone),
+        department=body.department.strip(), designation=clean(body.designation), gift_wish=body.gift_wish.strip(),
+        interests=clean(body.interests), avoid=clean(body.avoid), gift_link=link, ip=client_ip(request),
+    )
+    if image:
+        entry.gift_image, entry.gift_image_type = image
+    db.add(entry)
+    try:
         db.flush()
-    elif emp.source == "self":
-        # Self-created records may be corrected by the employee; HR master records are never overwritten.
-        emp.name, emp.department = body.name.strip(), body.department.strip()
-        emp.designation = _clean(body.designation) or emp.designation
-        emp.location = location or emp.location
-    elif not emp.email:
-        emp.email = email
-
-    if reasons := ineligibility_reasons(emp, event):
+    except IntegrityError:
+        # Two submissions at the same moment: the database's unique keys keep only one.
         db.rollback()
-        raise HTTPException(409, "You are not eligible for this event (" + ", ".join(reasons).lower() + "). Please contact HR.")
-
-    reg = db.scalar(select(Registration).where(Registration.event_id == event.id, Registration.employee_id == emp.id))
-    stamp = utcnow().strftime("%Y%m%d%H%M%S%f")
-    if reg is not None and reg.status in (RegStatus.REGISTERED, RegStatus.INELIGIBLE):
-        # No duplicates: never create a second registration or overwrite the first.
-        audit(db, "public.duplicate_attempt", actor_type="employee", actor_id=emp.id, actor_label=email, ip=client_ip(request),
-              entity="registration", entity_id=reg.id)
-        if reg.status == RegStatus.REGISTERED and reg.email_verified_at is None and event.require_email_verification:
-            # Lost the confirmation email: send it again (at most once an hour).
-            enqueue(db, key=f"registration_received:{event.id}:{emp.id}:resend:{utcnow():%Y%m%d%H}",
-                    template="registration_received", to_email=emp.email or email, event_id=event.id, employee_id=emp.id)
-            db.commit()
-            return {"status": "already_registered",
-                    "message": "You have already registered. We have sent your confirmation email again; please click the link in it."}
-        db.commit()
-        return {"status": "already_registered",
-                "message": "You are already registered, so nothing was changed. To update your details, please contact the HR team."}
-
-    if reg is None:
-        reg = Registration(event_id=event.id, employee_id=emp.id, source="self")
-        db.add(reg)
-    reg.status = RegStatus.REGISTERED
-    reg.registered_at = utcnow()
-    reg.withdrawn_at = None
-    reg.gift_preference = _clean(body.gift_preference)
-    reg.interests = _clean(body.interests)
-    reg.avoid = _clean(body.avoid)
-    reg.wishlist = _clean(body.wishlist)
-    reg.gift_image, reg.gift_image_type = image if image else (None, None)
-    if not event.require_email_verification:
-        reg.email_verified_at = utcnow()
-    db.flush()
-    template = "registration_received" if event.require_email_verification else "registration_confirmation"
-    enqueue(db, key=f"{template}:{event.id}:{emp.id}:{stamp}", template=template, to_email=email,
-            event_id=event.id, employee_id=emp.id)
-    audit(db, "public.registered", actor_type="employee", actor_id=emp.id, actor_label=email, ip=client_ip(request),
-          entity="registration", entity_id=reg.id, details={"code": code})
+        existing = db.scalar(select(Entry).where(or_(Entry.employee_code == code, func.lower(Entry.email) == email)))
+        raise HTTPException(409, duplicate_message(existing, code) if existing else "Already registered.") from None
+    audit(db, "entry.submitted", actor_type="employee", actor_label=email, ip=client_ip(request),
+          entity="entry", entity_id=entry.id)
     db.commit()
-    if event.require_email_verification:
-        msg = "Almost done! Check your inbox and click the link to confirm your registration."
-    else:
-        msg = "You are registered! A confirmation email is on its way."
-    return {"status": "registered", "message": msg, "verification_required": event.require_email_verification}
-
-
-class TokenIn(BaseModel):
-    token: str = Field(min_length=20, max_length=200)
-
-
-def _token(db: Session, raw: str, purpose: str) -> AccessToken:
-    tok = db.scalar(select(AccessToken).where(AccessToken.token_hash == hash_token(raw), AccessToken.purpose == purpose)
-                    .with_for_update())
-    if tok is None or as_utc(tok.expires_at) < utcnow():
-        raise HTTPException(400, "This link is not valid or has expired.")
-    return tok
-
-
-@router.post("/confirm")
-def confirm_registration(body: TokenIn, request: Request, db: Session = Depends(get_db)):
-    """One click from the email: proves the address belongs to the person who registered. Safe to click twice."""
-    limit(request, "public_confirm", 120, 300)
-    tok = _token(db, body.token, "confirm")
-    reg = db.scalar(select(Registration).where(Registration.event_id == tok.event_id, Registration.employee_id == tok.employee_id))
-    event = db.get(Event, tok.event_id)
-    if reg is None or reg.status != RegStatus.REGISTERED:
-        raise HTTPException(409, "This registration is no longer active. Please contact the HR team.")
-    first = reg.email_verified_at is None
-    if first:
-        reg.email_verified_at = utcnow()
-        tok.used_at = utcnow()
-        enqueue(db, key=f"registration_confirmation:{event.id}:{reg.employee_id}", template="registration_confirmation",
-                to_email=reg.employee.email, event_id=event.id, employee_id=reg.employee_id)
-        audit(db, "public.confirmed", actor_type="employee", actor_id=reg.employee_id, actor_label=reg.employee.email,
-              ip=client_ip(request), entity="registration", entity_id=reg.id)
-    db.commit()
-    return {"status": "confirmed" if first else "already_confirmed", "name": reg.employee.name.split(" ")[0],
-            "event": {"name": event.name, "event_date": event.event_date, "assignment_release_at": event.assignment_release_at,
-                      "gift_budget": event.gift_budget, "venue": event.venue}}
-
-
-class FeedbackIn(TokenIn):
-    rating: int | None = Field(None, ge=1, le=5)
-    exchanged_gift: bool | None = None
-    budget_ok: bool | None = None
-    participate_next_year: bool | None = None
-    comments: str | None = Field(None, max_length=3000)
-
-
-@router.get("/feedback")
-def feedback_info(token: str, db: Session = Depends(get_db)):
-    tok = _token(db, token, "feedback")
-    emp = db.get(Employee, tok.employee_id)
-    event = db.get(Event, tok.event_id)
-    done = db.scalar(select(Feedback.id).where(Feedback.event_id == tok.event_id, Feedback.employee_id == tok.employee_id))
-    return {"name": emp.name.split(" ")[0], "event_name": event.name, "submitted": done is not None}
-
-
-@router.post("/feedback")
-def submit_feedback(body: FeedbackIn, request: Request, db: Session = Depends(get_db)):
-    limit(request, "public_feedback", 60, 300)
-    tok = _token(db, body.token, "feedback")
-    fb = db.scalar(select(Feedback).where(Feedback.event_id == tok.event_id, Feedback.employee_id == tok.employee_id))
-    if fb is None:
-        fb = Feedback(event_id=tok.event_id, employee_id=tok.employee_id)
-        db.add(fb)
-    for k, v in body.model_dump(exclude={"token"}).items():
-        setattr(fb, k, v.strip() if isinstance(v, str) else v)
-    tok.used_at = tok.used_at or utcnow()
-    db.commit()
-    return {"ok": True}
+    return {"ok": True, "name": entry.name.split(" ")[0], "submitted_at": entry.created_at}

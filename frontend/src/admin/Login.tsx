@@ -45,7 +45,7 @@ export default function Login() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-honey-300">HR portal</p>
             <h1 className="font-display mt-3 text-5xl font-semibold leading-[1.05]">Secret Santa<br /><span className="italic text-honey-400">2026</span></h1>
-            <p className="mt-5 max-w-sm text-navy-100">Registrations, the draw and every email in one place. Assignments stay private: nobody, HR included, sees who drew whom without a logged reason.</p>
+            <p className="mt-5 max-w-sm text-navy-100">Every registration, live as it comes in. Gift wishes, photos and a one-click Excel export.</p>
           </div>
           <p className="text-xs text-navy-300">APIS India Limited &middot; Head Office</p>
         </div>
