@@ -32,7 +32,10 @@ class Settings(BaseSettings):
     lockout_minutes: int = 15
 
     # Email
-    email_provider: str = "outbox"  # outbox | smtp
+    email_provider: str = "outbox"  # outbox | smtp | gmail
+    gmail_client_id: str = ""
+    gmail_client_secret: str = ""
+    gmail_refresh_token: str = ""
     email_outbox_dir: str = str(BACKEND_DIR / "outbox")
     email_from_address: str = "secretsanta@example.com"
     email_from_name: str = "APIS HR Team"

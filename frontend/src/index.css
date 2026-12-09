@@ -1,16 +1,86 @@
 @import "tailwindcss";
+@import "@fontsource-variable/fraunces/index.css";
 
+/* APIS India Limited corporate navy + honey gold, dressed for Christmas (holly red, pine, snow). */
 @theme {
-  --color-navy-50: #eef2f9;
-  --color-navy-100: #d7e0f0;
-  --color-navy-600: #24427a;
-  --color-navy-700: #1b3363;
-  --color-navy-800: #14264b;
-  --color-navy-900: #0d1a35;
-  --color-festive-red: #b91c1c;
-  --color-festive-green: #15803d;
-  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-navy-50: #eef1f7;
+  --color-navy-100: #d6dcea;
+  --color-navy-300: #8f9bb8;
+  --color-navy-500: #3a4a70;
+  --color-navy-600: #24365e;
+  --color-navy-700: #1f2f55;
+  --color-navy-800: #14213d;
+  --color-navy-900: #101c36;
+  --color-navy-950: #0b1428;
+  --color-honey-50: #fff8e1;
+  --color-honey-100: #fff0c2;
+  --color-honey-300: #fbd567;
+  --color-honey-400: #f8c51f;
+  --color-honey-500: #f5b800;
+  --color-honey-600: #d99a00;
+  --color-honey-800: #7a5300;
+  --color-holly-50: #fdf0ef;
+  --color-holly-600: #b3202a;
+  --color-holly-700: #941a23;
+  --color-pine-50: #edf6f0;
+  --color-pine-600: #1f6a43;
+  --color-pine-700: #185436;
+  --color-paper: #faf6ee;
+  --color-paper-200: #f1e9da;
+  --color-ink: #1c2233;
+  --color-festive-red: #b3202a;
+  --color-festive-green: #1f6a43;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
 }
 
 html, body, #root { height: 100%; }
-body { @apply bg-slate-50 text-slate-800 antialiased; }
+body { @apply bg-paper text-ink antialiased; font-feature-settings: "ss01", "tnum" 0; }
+::selection { background: var(--color-honey-300); color: var(--color-navy-900); }
+:focus-visible { outline: 2px solid var(--color-honey-500); outline-offset: 2px; }
+
+.font-display { font-family: var(--font-display); font-optical-sizing: auto; letter-spacing: -0.01em; }
+
+/* Honeycomb motif: one hexagon tile, drawn in CSS so it costs no request. */
+.honeycomb {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='98' viewBox='0 0 56 98'%3E%3Cpath d='M28 66 0 50V18L28 2l28 16v32L28 66zm0 32L0 82V66l28 16 28-16v16L28 98z' fill='none' stroke='%23f5b800' stroke-opacity='.16' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-size: 56px 98px;
+}
+.honeycomb-faint { opacity: .55; }
+
+.paper-grain {
+  background-image: radial-gradient(rgba(122, 83, 0, .05) 1px, transparent 1px);
+  background-size: 3px 3px;
+}
+
+/* Motion. Every animation is switched off for people who ask for reduced motion. */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes wing { from { transform: rotate(-14deg) scaleY(1); } to { transform: rotate(10deg) scaleY(.55); } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes flight { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@keyframes twinkle { 0%, 100% { opacity: 1; filter: drop-shadow(0 0 6px currentColor); } 50% { opacity: .35; filter: none; } }
+@keyframes sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes lid { 0% { transform: none; } 40% { transform: translateY(-22px) rotate(-12deg); } 100% { transform: translateY(-16px) rotate(-9deg); } }
+@keyframes burst { 0% { opacity: 0; transform: translate(0, 0) scale(.4) rotate(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1) rotate(var(--rot)); } }
+@keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+@keyframes tick { from { transform: translateY(-40%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(31, 106, 67, .45); } 100% { box-shadow: 0 0 0 10px rgba(31, 106, 67, 0); } }
+
+.rise { animation: rise .6s cubic-bezier(.2, .7, .2, 1) both; }
+.rise-1 { animation-delay: .06s; } .rise-2 { animation-delay: .12s; } .rise-3 { animation-delay: .18s; } .rise-4 { animation-delay: .24s; }
+.bee-flight { offset-rotate: auto 0deg; animation: flight 26s linear infinite; }
+.bee-body { animation: bob .9s ease-in-out infinite; }
+.bee-wing { transform-origin: 50% 100%; transform-box: fill-box; animation: wing .07s ease-in-out infinite alternate; }
+.bulb { animation: twinkle 2.4s ease-in-out infinite; }
+.ornament { transform-origin: 50% 0; animation: sway 4s ease-in-out infinite; }
+.gift-lid { transform-origin: 20% 100%; animation: lid .9s cubic-bezier(.3, 1.4, .5, 1) .25s both; }
+.burst { animation: burst 1.4s cubic-bezier(.15, .7, .3, 1) .35s both; }
+.digit { display: inline-block; animation: tick .35s ease-out both; }
+.live-dot { animation: pulse-ring 1.6s ease-out infinite; }
+.skeleton { background: linear-gradient(90deg, #f1e9da 25%, #f8f2e6 37%, #f1e9da 63%); background-size: 400% 100%; animation: shimmer 1.4s ease infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  .bee-flight { display: none; }
+}

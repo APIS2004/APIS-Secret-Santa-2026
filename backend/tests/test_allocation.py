@@ -79,3 +79,42 @@ def test_validator_catches_problems():
 def test_duplicate_participants_rejected():
     with pytest.raises(AllocationError):
         generate_assignments([Participant(1), Participant(1), Participant(2)], allow_mutual_pairs=True)
+
+
+def test_gmail_provider_sends_raw_message(monkeypatch):
+    import base64
+    import json
+
+    from app.core.config import Settings
+    from app.services.email import providers
+
+    calls = []
+
+    class Resp:
+        def __init__(self, body):
+            self.body = body
+
+        def read(self):
+            return json.dumps(self.body).encode()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout, context):
+        calls.append(req)
+        if req.full_url.endswith("/token"):
+            return Resp({"access_token": "at", "expires_in": 3600})
+        return Resp({"id": "gmail-123"})
+
+    monkeypatch.setattr(providers.urllib.request, "urlopen", fake_urlopen)
+    providers.GmailApiProvider._token.clear()
+    s = Settings(email_provider="gmail", gmail_client_id="c", gmail_client_secret="s", gmail_refresh_token="r",
+                 email_from_address="hr@apistest.in")
+    mid = providers.get_provider(s).send(providers.OutgoingEmail("a@apistest.in", "Hi", "<p>x</p>", "x", "k1"))
+    assert mid == "gmail-123" and len(calls) == 2
+    raw = base64.urlsafe_b64decode(json.loads(calls[1].data)["raw"]).decode()
+    assert "To: a@apistest.in" in raw and "hr@apistest.in" in raw
+    assert calls[1].headers["Authorization"] == "Bearer at"

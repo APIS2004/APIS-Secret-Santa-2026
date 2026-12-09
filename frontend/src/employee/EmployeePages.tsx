@@ -2,25 +2,57 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, ApiError, fmtDate, fmtDateTime, setCsrf } from '../api'
 import { Alert, Button, Field, inputCls, Spinner } from '../components/ui'
+import { Bee, Countdown, FlyingBee, Logo, Snow, StringLights } from '../components/festive'
 
-export function Shell({ children }: { children: ReactNode }) {
+export function Shell({ children, lead, countdownTo, countdownLabel, wide }: {
+  children: ReactNode
+  lead?: ReactNode
+  countdownTo?: string | null
+  countdownLabel?: string
+  wide?: boolean
+}) {
+  const target = countdownTo ? new Date(countdownTo) : null
   return (
-    <div className="min-h-full bg-[#f4f1ec]">
-      <header className="bg-gradient-to-br from-red-800 via-red-700 to-green-700 text-white">
-        <div className="mx-auto max-w-2xl px-5 py-8">
-          <div className="text-xs uppercase tracking-[0.2em] opacity-85">APIS India Limited</div>
-          <div className="mt-1 text-3xl font-bold">Secret Santa 2026</div>
-          <div className="mt-1 text-sm opacity-90">Head Office Christmas gift exchange</div>
+    <div className="paper-grain min-h-full">
+      <header className="relative overflow-hidden bg-navy-900 text-white">
+        <div className="honeycomb absolute inset-0" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_0%,rgba(245,184,0,.18),transparent_55%),radial-gradient(ellipse_at_90%_100%,rgba(179,32,42,.28),transparent_50%)]" />
+        <Snow />
+        <StringLights />
+        <FlyingBee path="M-80 210 C 160 60, 380 250, 620 130 S 1020 30, 1500 170" duration={24} />
+        <FlyingBee path="M1500 90 C 1200 220, 900 40, 640 180 S 180 120, -100 60" duration={31} delay={9} size={30} />
+        <div className={`relative mx-auto ${wide ? 'max-w-5xl' : 'max-w-3xl'} px-5 pb-24 pt-14 sm:pt-16`}>
+          <Link to="/" className="rise inline-block rounded-full transition hover:scale-[1.02]" aria-label="APIS Secret Santa home">
+            <Logo className="h-12 sm:h-14" />
+          </Link>
+          <p className="rise rise-1 mt-6 text-xs font-semibold uppercase tracking-[0.28em] text-honey-300">Head Office &middot; Christmas 2026</p>
+          <h1 className="rise rise-2 font-display mt-2 text-4xl font-semibold leading-[1.05] sm:text-6xl">
+            Secret Santa <span className="italic text-honey-400">2026</span>
+          </h1>
+          {lead && <p className="rise rise-3 mt-4 max-w-xl text-base leading-relaxed text-navy-100">{lead}</p>}
+          {target && target.getTime() > Date.now() && (
+            <div className="rise rise-4 mt-8"><Countdown to={target} label={countdownLabel ?? 'to the gift exchange'} /></div>
+          )}
         </div>
+        <svg className="absolute inset-x-0 bottom-[-1px] h-10 w-full text-paper" viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 40V22c60-8 90 6 150 2s80-16 140-14 90 14 150 12 70-18 130-16 100 16 160 14 80-14 140-12 90 12 150 10 60-12 130-8V40z" fill="currentColor" />
+        </svg>
       </header>
-      <main className="mx-auto max-w-2xl px-5 py-8">{children}</main>
-      <footer className="pb-8 text-center text-xs text-slate-500">Questions? Contact the APIS HR Team.</footer>
+      <main className={`relative mx-auto -mt-12 ${wide ? 'max-w-5xl' : 'max-w-3xl'} px-5 pb-12`}>{children}</main>
+      <footer className="mx-auto flex max-w-3xl flex-col items-center gap-2 px-5 pb-10 text-center text-xs text-slate-500">
+        <Bee size={26} hat={false} />
+        <p>Organised by the HR team, APIS India Limited. Questions? Write to HR.</p>
+      </footer>
     </div>
   )
 }
 
-export function Panel({ children }: { children: ReactNode }) {
-  return <div className="rounded-2xl border border-[#e5e0d8] bg-white p-6 shadow-sm">{children}</div>
+export function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={`rise rounded-3xl border border-paper-200 bg-white p-6 shadow-[0_1px_0_rgba(20,33,61,.04),0_24px_48px_-28px_rgba(20,33,61,.35)] sm:p-8 ${className}`}>
+      {children}
+    </div>
+  )
 }
 
 export function RequestLink({ intro }: { intro?: ReactNode }) {
@@ -46,8 +78,8 @@ export function RequestLink({ intro }: { intro?: ReactNode }) {
       {intro}
       {msg ? <Alert tone="success">{msg}</Alert> : (
         <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
-          <input className={inputCls} type="email" required placeholder="you@apisindia.com" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Official email" />
-          <Button type="submit" variant="success" busy={busy} className="shrink-0">Email me a link</Button>
+          <input className={inputCls} type="email" required placeholder="name@apisindia.com" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Official email" />
+          <Button type="submit" variant="primary" busy={busy} className="shrink-0">Email me a link</Button>
         </form>
       )}
       {err && <Alert tone="error">{err}</Alert>}
@@ -56,18 +88,51 @@ export function RequestLink({ intro }: { intro?: ReactNode }) {
 }
 
 export function Home() {
+  const [ev, setEv] = useState<{ event_date: string | null; registration_open: boolean; registration_end: string | null } | null>(null)
+  useEffect(() => { api<{ event: typeof ev }>('/public/event').then((r) => setEv(r.event)).catch(() => setEv(null)) }, [])
   return (
-    <Shell>
-      <Panel>
-        <h1 className="text-xl font-semibold">Welcome</h1>
-        <p className="mt-2 text-sm text-slate-600">New here? Sign up once with your details and gift preferences.</p>
-        <Link to="/register" className="mt-4 inline-flex rounded-lg bg-green-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-800">Register for Secret Santa</Link>
-        <hr className="my-6 border-[#eee7dd]" />
-        <h2 className="font-semibold">Already registered?</h2>
-        <p className="mt-1 text-sm text-slate-600">Enter your official email and we will send you a link to view or update your details.</p>
-        <div className="mt-3"><RequestLink /></div>
-      </Panel>
-      <p className="mt-6 text-center text-xs text-slate-400"><Link to="/admin" className="underline">HR portal</Link></p>
+    <Shell
+      lead="One colleague, one gift, and a little mystery before Christmas. Sign up once; we will email you who you are buying for."
+      countdownTo={ev?.event_date ? `${ev.event_date}T10:00:00+05:30` : null}
+    >
+      <div className="grid gap-5 sm:grid-cols-5">
+        <Panel className="sm:col-span-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-holly-600">New this year</p>
+          <h2 className="font-display mt-2 text-2xl font-semibold text-navy-900">Join the gift exchange</h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">
+            {ev?.registration_open
+              ? <>Registration is open{ev.registration_end ? <> until <strong className="text-navy-900">{fmtDateTime(ev.registration_end)}</strong></> : null}. It takes about two minutes.</>
+              : 'Registration opens soon. Keep an eye on your inbox.'}
+          </p>
+          <Link
+            to="/register"
+            className="group mt-6 inline-flex items-center gap-3 rounded-xl bg-holly-600 px-5 py-3 text-sm font-semibold text-white shadow-[inset_0_-2px_0_rgba(0,0,0,.22)] transition hover:bg-holly-700"
+          >
+            Register now
+            <svg width="16" height="16" viewBox="0 0 16 16" className="transition-transform group-hover:translate-x-1" aria-hidden="true"><path d="M3 8h9M8 4l4 4-4 4" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </Link>
+        </Panel>
+        <Panel className="rise-2 sm:col-span-2">
+          <h2 className="font-display text-lg font-semibold text-navy-900">Already signed up?</h2>
+          <p className="mt-1 text-sm text-slate-600">We will email you a private link to see or change your details.</p>
+          <div className="mt-4"><RequestLink /></div>
+        </Panel>
+      </div>
+      <ol className="rise rise-3 mt-8 grid gap-4 text-sm sm:grid-cols-4">
+        {[
+          ['Sign up', 'Tell us what you like and what to avoid.'],
+          ['Confirm', 'Click the link we send to your work email.'],
+          ['Get your match', 'An email tells you whose Santa you are.'],
+          ['Exchange', 'Bring your wrapped gift on the day.'],
+        ].map(([t, d], i) => (
+          <li key={t} className="relative rounded-2xl border border-paper-200 bg-white/70 p-4">
+            <span className="font-display text-3xl font-semibold text-honey-500">{i + 1}</span>
+            <div className="mt-1 font-semibold text-navy-900">{t}</div>
+            <div className="mt-0.5 text-slate-600">{d}</div>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-8 text-center text-xs text-slate-400"><Link to="/admin" className="underline decoration-dotted underline-offset-4 hover:text-navy-700">HR portal</Link></p>
     </Shell>
   )
 }
@@ -167,7 +232,7 @@ export function MyPage() {
     return (
       <Shell>
         <Panel>
-          <h1 className="text-xl font-semibold">Please sign in</h1>
+          <h1 className="font-display text-2xl font-semibold text-navy-900">Please sign in</h1>
           <div className="mt-4"><RequestLink intro={<p className="text-sm text-slate-600">Enter your official email and we will send you a sign-in link.</p>} /></div>
         </Panel>
       </Shell>
@@ -179,17 +244,18 @@ export function MyPage() {
   const ev = me.event
 
   return (
-    <Shell>
+    <Shell countdownTo={ev.event_date ? `${ev.event_date}T10:00:00+05:30` : null}>
       <div className="space-y-5">
         <Panel>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h1 className="text-xl font-semibold">Hello {me.employee.name}</h1>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-holly-600">Your page</p>
+              <h1 className="font-display mt-1 text-3xl font-semibold text-navy-900">Hello, {me.employee.name.split(' ')[0]}</h1>
               <p className="text-sm text-slate-500">{me.employee.department} · {me.employee.email}</p>
             </div>
             <button className="text-xs text-slate-500 underline" onClick={async () => { await api('/portal/logout', { method: 'POST' }).catch(() => undefined); setState('signedout') }}>Sign out</button>
           </div>
-          <dl className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[#faf8f5] p-4 text-sm">
+          <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-2 rounded-2xl border border-paper-200 bg-paper p-4 text-sm">
             <dt className="text-slate-500">Gift exchange</dt><dd className="font-medium">{fmtDate(ev.event_date)}</dd>
             {ev.gift_budget && <><dt className="text-slate-500">Gift budget</dt><dd className="font-medium">{ev.gift_budget}</dd></>}
             {ev.venue && <><dt className="text-slate-500">Venue</dt><dd className="font-medium">{ev.venue}</dd></>}
@@ -202,23 +268,19 @@ export function MyPage() {
 
         {me.assignment ? (
           <Panel>
-            <h2 className="text-lg font-semibold">Your Secret Santa assignment</h2>
-            <div className="my-4 rounded-xl border-2 border-dashed border-red-700 p-6 text-center">
-              <div className="text-sm text-slate-500">You are buying a gift for</div>
-              <div className="mt-1 text-2xl font-bold text-red-800">{me.assignment.recipient_name}</div>
-              {me.assignment.recipient_department && <div className="text-sm text-slate-500">{me.assignment.recipient_department}</div>}
-            </div>
+            <h2 className="font-display text-2xl font-semibold text-navy-900">Your Secret Santa match</h2>
+            <GiftTag name={me.assignment.recipient_name} department={me.assignment.recipient_department} />
             <dl className="space-y-2 text-sm">
               {me.assignment.recipient_gift_preference && <div><dt className="font-medium">Would like</dt><dd className="text-slate-700">{me.assignment.recipient_gift_preference}</dd></div>}
               {me.assignment.recipient_interests && <div><dt className="font-medium">Interests</dt><dd className="whitespace-pre-line text-slate-700">{me.assignment.recipient_interests}</dd></div>}
               {me.assignment.recipient_wishlist && <div><dt className="font-medium">Wishlist</dt><dd className="whitespace-pre-line text-slate-700">{me.assignment.recipient_wishlist}</dd></div>}
-              {me.assignment.recipient_avoid && <div><dt className="font-medium text-red-700">Please avoid</dt><dd className="whitespace-pre-line text-red-800">{me.assignment.recipient_avoid}</dd></div>}
+              {me.assignment.recipient_avoid && <div><dt className="font-medium text-holly-700">Please avoid</dt><dd className="whitespace-pre-line text-holly-700">{me.assignment.recipient_avoid}</dd></div>}
             </dl>
-            <p className="mt-4 text-sm text-slate-600">Keep your identity secret and make this Christmas special!</p>
+            <p className="mt-5 border-t border-paper-200 pt-4 text-sm text-slate-600">Keep it secret until the exchange. Wrap the gift and write their name on it.</p>
           </Panel>
         ) : (
           <Panel>
-            <h2 className="text-lg font-semibold">Your participation</h2>
+            <h2 className="font-display text-xl font-semibold text-navy-900">Your participation</h2>
             {!me.eligible && !registered ? (
               <p className="mt-2 text-sm text-slate-600">Our records show you are not eligible for this event. If this is wrong, please contact HR.</p>
             ) : reg?.status === 'ineligible' ? (
@@ -227,7 +289,7 @@ export function MyPage() {
               <>
                 <p className="mt-2 text-sm">
                   Status:{' '}
-                  {registered ? <strong className="text-green-700">Registered</strong> : reg?.status === 'withdrawn' ? <strong>Withdrawn</strong> : <strong>Not registered yet</strong>}
+                  {registered ? <strong className="text-pine-600">Registered</strong> : reg?.status === 'withdrawn' ? <strong>Withdrawn</strong> : <strong>Not registered yet</strong>}
                 </p>
                 {me.registration_open ? (
                   <div className="mt-4 space-y-4">
@@ -298,18 +360,55 @@ export type Prefs = { gift_preference: string; interests: string; avoid: string;
 export function PreferenceFields({ v, set }: { v: Prefs; set: (k: keyof Prefs, val: string) => void }) {
   return (
     <div className="space-y-4">
-      <Field label="What kind of gift would you like?" hint="E.g. books, desk accessories, plants, gadgets, snacks.">
-        <input className={inputCls} maxLength={500} value={v.gift_preference} onChange={(e) => set('gift_preference', e.target.value)} />
+      <Field label="What would you enjoy?">
+        <input className={inputCls} maxLength={500} value={v.gift_preference} onChange={(e) => set('gift_preference', e.target.value)} placeholder="A paperback, a desk plant, good tea..." />
       </Field>
-      <Field label="Your interests and hobbies" hint="Helps your Secret Santa choose something you will enjoy.">
-        <textarea className={inputCls} rows={2} maxLength={2000} value={v.interests} onChange={(e) => set('interests', e.target.value)} />
+      <div className="flex flex-wrap gap-2" aria-label="Quick picks">
+        {['Books', 'Desk plant', 'Tea or coffee', 'Stationery', 'Sweets', 'Gadgets', 'Home decor', 'Surprise me'].map((c) => {
+          const on = v.gift_preference.split(/,\s*/).includes(c)
+          return (
+            <button key={c} type="button" onClick={() => {
+              const list = v.gift_preference.split(/,\s*/).filter(Boolean)
+              set('gift_preference', (on ? list.filter((x) => x !== c) : [...list, c]).join(', ').slice(0, 500))
+            }} className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${on ? 'border-navy-800 bg-navy-800 text-white' : 'border-[#ddd3c0] bg-white text-navy-800 hover:border-honey-500 hover:bg-honey-50'}`} aria-pressed={on}>{c}</button>
+          )
+        })}
+      </div>
+      <Field label="Hobbies and interests">
+        <textarea className={inputCls} rows={2} maxLength={2000} value={v.interests} onChange={(e) => set('interests', e.target.value)} placeholder="Cricket on weekends, cooking, old Hindi songs" />
       </Field>
-      <Field label="Please avoid" hint="Allergies, dietary needs or things you do not like.">
-        <textarea className={inputCls} rows={2} maxLength={2000} value={v.avoid} onChange={(e) => set('avoid', e.target.value)} />
+      <Field label="Please avoid" hint="Allergies, food you don't eat, or things you have too many of.">
+        <textarea className={inputCls} rows={2} maxLength={2000} value={v.avoid} onChange={(e) => set('avoid', e.target.value)} placeholder="No chocolate (allergy), no more mugs please" />
       </Field>
-      <Field label="Wishlist (optional)" hint="A few specific ideas within the budget.">
+      <Field label="Wishlist" hint="Optional. A couple of specific ideas within the budget.">
         <textarea className={inputCls} rows={2} maxLength={2000} value={v.wishlist} onChange={(e) => set('wishlist', e.target.value)} />
       </Field>
+    </div>
+  )
+}
+
+/** The match, written on a gift tag. Hidden until tapped so nobody reads it over your shoulder. */
+function GiftTag({ name, department }: { name: string; department: string | null }) {
+  const [shown, setShown] = useState(false)
+  return (
+    <div className="my-6 flex justify-center">
+      <button
+        type="button"
+        onClick={() => setShown(true)}
+        className="group relative w-full max-w-sm -rotate-1 rounded-[18px_18px_18px_18px] border border-[#e3d3ae] bg-[#fffaf0] px-8 pb-7 pt-10 text-center shadow-[0_18px_40px_-22px_rgba(20,33,61,.5)] transition hover:rotate-0"
+        aria-label={shown ? `You are buying for ${name}` : 'Show my match'}
+      >
+        <span className="absolute left-1/2 top-3 h-4 w-4 -translate-x-1/2 rounded-full border-2 border-[#d6c7a6] bg-paper" />
+        <svg className="absolute -top-8 left-1/2 h-10 w-24 -translate-x-1/2" viewBox="0 0 96 40" aria-hidden="true">
+          <path d="M48 38C40 20 20 14 6 2M48 38C56 20 76 14 90 2" stroke="#b3202a" strokeWidth="2.2" fill="none" />
+        </svg>
+        <div className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-500">To</div>
+        <div className={`font-display mt-1 text-3xl font-semibold text-holly-700 transition duration-500 ${shown ? '' : 'select-none blur-md'}`}>{name}</div>
+        {department && <div className={`mt-1 text-sm text-slate-500 transition duration-500 ${shown ? '' : 'blur-sm'}`}>{department}</div>}
+        <div className="mt-4 text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-500">From</div>
+        <div className="font-display text-lg italic text-navy-800">your Secret Santa</div>
+        {!shown && <span className="absolute inset-x-0 bottom-2 text-xs font-semibold text-navy-700 group-hover:underline">Tap to reveal</span>}
+      </button>
     </div>
   )
 }

@@ -43,7 +43,7 @@ export default function Registrations() {
     <>
       <PageHeader
         title="Registrations"
-        subtitle={<span className="inline-flex items-center gap-2">{event.status === 'REGISTRATION_OPEN' && <span className="inline-flex items-center gap-1 text-green-700"><span className="h-2 w-2 animate-pulse rounded-full bg-green-600" />Live</span>} Updates every 10 seconds while registration is running.</span>}
+        subtitle={<span className="inline-flex items-center gap-2">{event.status === 'REGISTRATION_OPEN' && <span className="inline-flex items-center gap-1 text-pine-600"><span className="h-2 w-2 animate-pulse rounded-full bg-pine-600" />Live</span>} Updates every 10 seconds while registration is running.</span>}
         actions={can.write && <Button variant="secondary" onClick={() => download(`/events/${event.id}/registrations/export`).catch(flash.fail)}>Export</Button>}
       />
       {flash.msg && <div className="mb-4"><Alert tone={flash.msg.tone}>{flash.msg.text}</Alert></div>}
@@ -61,23 +61,23 @@ export default function Registrations() {
         {loading && !data ? <Spinner /> : (
           <Table head={['Code', 'Name', 'Department', 'Status', 'Email confirmed', 'Preferences', 'Registered', 'Actions']} empty={items.length === 0}>
             {items.map((r) => (
-              <tr key={r.id} className="hover:bg-slate-50">
+              <tr key={r.id} className="hover:bg-paper">
                 <td className={td}>{r.employee_code}</td>
                 <td className={`${td} font-medium`}>{r.name}<div className="text-xs font-normal text-slate-500">{r.email}</div></td>
                 <td className={td}>{r.department}</td>
                 <td className={td}>
                   <Badge tone={statusTone(r.status)}>{humanize(r.status)}</Badge>
                   {r.approved && <span className="ml-1"><Badge tone="purple">Approved</Badge></span>}
-                  {r.ineligible_reasons.length > 0 && <div className="text-xs text-red-600">{r.ineligible_reasons.join(', ')}</div>}
+                  {r.ineligible_reasons.length > 0 && <div className="text-xs text-holly-600">{r.ineligible_reasons.join(', ')}</div>}
                 </td>
                 <td className={td}>{r.email_verified ? <Badge tone="green">Confirmed</Badge> : r.status === 'registered' ? <Badge tone="orange">Waiting</Badge> : '-'}</td>
-                <td className={td}>{r.has_wishlist ? <button className="text-xs font-medium text-navy-700 underline" onClick={() => setDetail(r)}>View</button> : '-'}</td>
+                <td className={td}>{r.has_wishlist ? <button className="text-xs font-medium text-navy-700 underline decoration-dotted underline-offset-4" onClick={() => setDetail(r)}>View</button> : '-'}</td>
                 <td className={td}>{fmtDateTime(r.registered_at)}</td>
                 <td className={`${td} space-x-2 text-xs`}>
-                  {editable && r.status !== 'registered' && r.ineligible_reasons.length === 0 && <button className="font-medium text-green-700 underline" onClick={() => act(r, 'register', 'Register')}>Register</button>}
-                  {editable && r.status === 'registered' && <button className="font-medium text-red-600 underline" onClick={() => act(r, 'withdraw', 'Withdraw')}>Withdraw</button>}
+                  {editable && r.status !== 'registered' && r.ineligible_reasons.length === 0 && <button className="font-medium text-pine-600 underline" onClick={() => act(r, 'register', 'Register')}>Register</button>}
+                  {editable && r.status === 'registered' && <button className="font-medium text-holly-600 underline" onClick={() => act(r, 'withdraw', 'Withdraw')}>Withdraw</button>}
                   {editable && r.status !== 'ineligible' && <button className="font-medium text-slate-600 underline" onClick={() => act(r, 'mark_ineligible', 'Mark ineligible')}>Ineligible</button>}
-                  {can.write && event.status === 'REGISTRATION_OPEN' && r.status === 'invited' && <button className="font-medium text-navy-700 underline" onClick={() => resend(r)}>Resend invite</button>}
+                  {can.write && event.status === 'REGISTRATION_OPEN' && r.status === 'invited' && <button className="font-medium text-navy-700 underline decoration-dotted underline-offset-4" onClick={() => resend(r)}>Resend invite</button>}
                 </td>
               </tr>
             ))}

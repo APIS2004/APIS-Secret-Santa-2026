@@ -75,7 +75,7 @@ export function Users() {
                 <td className={td}>{u.can_view_assignments ? <Badge tone="orange">Yes</Badge> : 'No'}</td>
                 <td className={td}>{u.is_active ? <Badge tone="green">Active</Badge> : <Badge tone="gray">Disabled</Badge>}</td>
                 <td className={td}>{fmtDateTime(u.last_login_at)}</td>
-                <td className={td}><button className="text-xs font-medium text-navy-700 underline" onClick={() => setForm({ ...u, password: '' })}>Edit</button></td>
+                <td className={td}><button className="text-xs font-medium text-navy-700 underline decoration-dotted underline-offset-4" onClick={() => setForm({ ...u, password: '' })}>Edit</button></td>
               </tr>
             ))}
           </Table>

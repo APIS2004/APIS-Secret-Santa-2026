@@ -114,7 +114,7 @@ export default function Emails() {
                   <td className={td}>{fmtDateTime(c.run_at)}</td>
                   <td className={td}>{c.label}</td>
                   <td className={td}><Badge tone={statusTone(c.status)}>{humanize(c.status)}</Badge>{c.result && <div className="max-w-xs truncate text-xs text-slate-500" title={c.result}>{c.result}</div>}</td>
-                  <td className={td}>{can.write && c.status === 'scheduled' && <button className="text-xs text-red-600 underline" onClick={async () => { await api(`/events/${eid}/campaigns/${c.id}/cancel`, { method: 'POST' }).catch(flash.fail); await camps.reload() }}>Cancel</button>}</td>
+                  <td className={td}>{can.write && c.status === 'scheduled' && <button className="text-xs text-holly-600 underline" onClick={async () => { await api(`/events/${eid}/campaigns/${c.id}/cancel`, { method: 'POST' }).catch(flash.fail); await camps.reload() }}>Cancel</button>}</td>
                 </tr>
               ))}
             </Table>
@@ -129,7 +129,7 @@ export default function Emails() {
           )}
           <div className="flex flex-wrap gap-2">
             {['invitation', 'registration_reminder', 'registration_confirmation', 'assignment', 'gift_reminder', 'final_reminder', 'login_link', 'withdrawal_confirmation'].map((k) => (
-              <Button key={k} variant="ghost" className="border border-slate-200" onClick={() => setPreviewKey(k)}>{humanize(k)}</Button>
+              <Button key={k} variant="ghost" className="border border-paper-200" onClick={() => setPreviewKey(k)}>{humanize(k)}</Button>
             ))}
           </div>
           <p className="mt-2 text-xs text-slate-500">Previews use sample names, never real assignments.</p>
@@ -140,7 +140,7 @@ export default function Emails() {
               {templates.map((t) => {
                 const r = s!.by_template[t]
                 return (
-                  <tr key={t}><td className={td}>{humanize(t)}</td><td className={td}>{r.accepted ?? 0}</td><td className={td}>{(r.pending ?? 0) + (r.sending ?? 0)}</td><td className={`${td} ${r.failed ? 'font-semibold text-red-600' : ''}`}>{r.failed ?? 0}</td><td className={td}>{r.cancelled ?? 0}</td></tr>
+                  <tr key={t}><td className={td}>{humanize(t)}</td><td className={td}>{r.accepted ?? 0}</td><td className={td}>{(r.pending ?? 0) + (r.sending ?? 0)}</td><td className={`${td} ${r.failed ? 'font-semibold text-holly-600' : ''}`}>{r.failed ?? 0}</td><td className={td}>{r.cancelled ?? 0}</td></tr>
                 )
               })}
             </Table>
@@ -179,8 +179,8 @@ export default function Emails() {
                 <td className={td}><Badge tone={statusTone(j.status)}>{humanize(j.status)}</Badge></td>
                 <td className={td}>{j.attempts}</td>
                 <td className={td}>{fmtDateTime(j.sent_at)}</td>
-                <td className={`${td} max-w-xs truncate text-xs text-red-600`} title={j.last_error ?? ''}>{j.last_error}</td>
-                <td className={td}>{can.write && j.status === 'pending' && <button className="text-xs text-red-600 underline" onClick={async () => { await api(`/emails/jobs/${j.id}/cancel`, { method: 'POST' }).catch(flash.fail); await jobs.reload() }}>Cancel</button>}</td>
+                <td className={`${td} max-w-xs truncate text-xs text-holly-600`} title={j.last_error ?? ''}>{j.last_error}</td>
+                <td className={td}>{can.write && j.status === 'pending' && <button className="text-xs text-holly-600 underline" onClick={async () => { await api(`/emails/jobs/${j.id}/cancel`, { method: 'POST' }).catch(flash.fail); await jobs.reload() }}>Cancel</button>}</td>
               </tr>
             ))}
           </Table>

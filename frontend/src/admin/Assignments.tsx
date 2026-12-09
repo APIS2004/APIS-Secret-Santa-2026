@@ -57,8 +57,8 @@ export default function Assignments() {
           <li className="flex flex-wrap items-center justify-between gap-3">
             <span>
               <strong>2. Validate & approve.</strong>{' '}
-              {v?.version ? (v.valid ? <span className="text-green-700">Mapping is valid.</span> : <span className="text-red-600">{v.problems.join('; ')}</span>) : 'No mapping yet.'}
-              {event.assignments_approved_at && <span className="text-green-700"> Approved {fmtDateTime(event.assignments_approved_at)}.</span>}
+              {v?.version ? (v.valid ? <span className="text-pine-600">Mapping is valid.</span> : <span className="text-holly-600">{v.problems.join('; ')}</span>) : 'No mapping yet.'}
+              {event.assignments_approved_at && <span className="text-pine-600"> Approved {fmtDateTime(event.assignments_approved_at)}.</span>}
             </span>
             <span className="flex gap-2">
               {can.write && s === 'ASSIGNMENTS_GENERATED' && !event.assignments_approved_at && (
@@ -72,7 +72,7 @@ export default function Assignments() {
             </span>
           </li>
           <li className="flex flex-wrap items-center justify-between gap-3">
-            <span><strong>3. Release.</strong> Each participant gets one individual email with only their own colleague. After release the mapping is locked.{event.released_at && <span className="text-green-700"> Released {fmtDateTime(event.released_at)}.</span>}</span>
+            <span><strong>3. Release.</strong> Each participant gets one individual email with only their own colleague. After release the mapping is locked.{event.released_at && <span className="text-pine-600"> Released {fmtDateTime(event.released_at)}.</span>}</span>
             {can.write && s === 'ASSIGNMENTS_GENERATED' && (
               <Button variant="danger" disabled={!event.assignments_approved_at} onClick={() => ask('Release assignments',
                 <><strong>{v?.count}</strong> assignment emails will be queued and sent. This cannot be undone and the mapping can no longer be regenerated.</>,
@@ -108,7 +108,7 @@ export default function Assignments() {
                 <td className={td}>{p.recipient_name} <span className="text-xs text-slate-500">{p.recipient_code}</span></td>
                 <td className={td}>{p.recipient_department}</td>
                 <td className={td}>{can.write && ['ASSIGNMENTS_RELEASED', 'EVENT_COMPLETED'].includes(s) && (
-                  <button className="text-xs font-medium text-navy-700 underline" onClick={() => ask(`Resend to ${p.santa_name}`, 'Use only when the participant confirms they did not receive the email.', async () => {
+                  <button className="text-xs font-medium text-navy-700 underline decoration-dotted underline-offset-4" onClick={() => ask(`Resend to ${p.santa_name}`, 'Use only when the participant confirms they did not receive the email.', async () => {
                     await api(`/events/${event.id}/assignments/${p.santa_id}/resend`, { method: 'POST' })
                     flash.ok('Resend queued.')
                   }, 'Resend')}>Resend email</button>

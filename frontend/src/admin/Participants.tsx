@@ -71,7 +71,7 @@ export default function Participants() {
             </div>
             <Table head={['Code', 'Name', 'Reasons']}>
               {data.ineligible_registrations.map((r) => (
-                <tr key={r.registration_id}><td className={td}>{r.employee_code}</td><td className={td}>{r.name}</td><td className={`${td} text-red-600`}>{r.reasons.join(', ')}</td></tr>
+                <tr key={r.registration_id}><td className={td}>{r.employee_code}</td><td className={td}>{r.name}</td><td className={`${td} text-holly-600`}>{r.reasons.join(', ')}</td></tr>
               ))}
             </Table>
           </div>

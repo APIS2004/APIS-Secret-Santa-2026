@@ -109,16 +109,16 @@ export default function Employees() {
         {loading && !data ? <Spinner /> : (
           <Table head={['Code', 'Name', 'Email', 'Department', 'Location', 'Status', 'Eligible', 'Registration', '']} empty={items.length === 0}>
             {items.map((e) => (
-              <tr key={e.id} className="hover:bg-slate-50">
+              <tr key={e.id} className="hover:bg-paper">
                 <td className={td}>{e.employee_code}</td>
                 <td className={`${td} font-medium`}>{e.name}</td>
-                <td className={td}>{e.email ?? <span className="text-red-600">missing</span>}</td>
+                <td className={td}>{e.email ?? <span className="text-holly-600">missing</span>}</td>
                 <td className={td}>{e.department}</td>
                 <td className={td}>{e.location}</td>
                 <td className={td}>{e.employment_status}</td>
                 <td className={td}>{e.eligible ? <Badge tone="green">Yes</Badge> : <span title={e.ineligible_reasons.join(', ')}><Badge tone="red">No</Badge> <span className="text-xs text-slate-500">{e.ineligible_reasons.join(', ')}</span></span>}</td>
                 <td className={td}>{e.registration_status ? <Badge tone={statusTone(e.registration_status)}>{humanize(e.registration_status)}</Badge> : '-'}</td>
-                <td className={td}>{can.write && <button className="text-xs font-medium text-navy-700 underline" onClick={() => setEditing({
+                <td className={td}>{can.write && <button className="text-xs font-medium text-navy-700 underline decoration-dotted underline-offset-4" onClick={() => setEditing({
                   id: e.id, employee_code: e.employee_code, name: e.name, email: e.email ?? '', department: e.department ?? '', designation: e.designation ?? '',
                   location: e.location ?? '', reporting_manager: e.reporting_manager ?? '', employment_status: e.employment_status ?? '',
                 })}>Edit</button>}</td>

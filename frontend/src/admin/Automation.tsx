@@ -10,13 +10,13 @@ export function ShareLink() {
     <Card title="Registration link for employees" className="mb-6">
       <p className="mb-3 text-sm text-slate-600">Share this one link (email, WhatsApp group, notice board). Each employee fills it once; duplicates by employee ID or email are blocked automatically.</p>
       <div className="flex flex-wrap items-center gap-2">
-        <code className="flex-1 truncate rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">{url}</code>
+        <code className="flex-1 truncate rounded-lg border border-paper-200 bg-paper px-3 py-2 text-sm">{url}</code>
         <Button variant="secondary" onClick={async () => {
           await navigator.clipboard.writeText(url)
           setCopied(true)
           setTimeout(() => setCopied(false), 2000)
         }}>{copied ? 'Copied' : 'Copy link'}</Button>
-        <a className="text-sm font-medium text-navy-700 underline" href="/register" target="_blank" rel="noreferrer">Open form</a>
+        <a className="text-sm font-medium text-navy-700 underline decoration-dotted underline-offset-4" href="/register" target="_blank" rel="noreferrer">Open form</a>
       </div>
     </Card>
   )
@@ -60,12 +60,12 @@ export function Automation({ onChanged, flashOk }: { onChanged: () => Promise<vo
       {event.status === 'DRAFT' && <div className="mb-3"><Alert tone="info">Approve the event (Lifecycle above) before arming automation.</Alert></div>}
       {event.automation_error && <div className="mb-3"><Alert tone="error">Automation stopped: {event.automation_error}</Alert></div>}
       {event.schedule_problems.length > 0 && <div className="mb-3"><Alert tone="warning"><ul className="list-disc pl-5">{event.schedule_problems.map((p) => <li key={p}>{p}</li>)}</ul></Alert></div>}
-      <ol className="relative space-y-4 border-l-2 border-slate-200 pl-6">
+      <ol className="relative space-y-4 border-l-2 border-paper-200 pl-6">
         {event.automation_plan.map((s) => {
           const st = STATE[s.state] ?? { tone: 'gray' as Tone, label: s.state }
           return (
             <li key={s.key} className="relative">
-              <span className={`absolute -left-[31px] top-1 h-3.5 w-3.5 rounded-full border-2 border-white ${s.state === 'done' ? 'bg-green-600' : s.state === 'failed' ? 'bg-red-600' : 'bg-slate-300'}`} />
+              <span className={`absolute -left-[31px] top-1 h-3.5 w-3.5 rounded-full border-2 border-white ${s.state === 'done' ? 'bg-pine-600' : s.state === 'failed' ? 'bg-holly-600' : 'bg-slate-300'}`} />
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="font-medium">{s.label}</span>
                 <Badge tone={st.tone}>{st.label}</Badge>

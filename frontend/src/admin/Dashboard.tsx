@@ -29,8 +29,8 @@ export default function Dashboard() {
       <>
         <PageHeader title="Dashboard" />
         <Empty>
-          No event yet. <Link className="font-medium text-navy-700 underline" to="/admin/event">Create the Secret Santa event</Link> to get started.
-          {data.employees_total === 0 && <> Then <Link className="font-medium text-navy-700 underline" to="/admin/employees">import the employee master</Link>.</>}
+          No event yet. <Link className="font-medium text-navy-700 underline decoration-dotted underline-offset-4" to="/admin/event">Create the Secret Santa event</Link> to get started.
+          {data.employees_total === 0 && <> Then <Link className="font-medium text-navy-700 underline decoration-dotted underline-offset-4" to="/admin/employees">import the employee master</Link>.</>}
         </Empty>
       </>
     )
@@ -48,7 +48,7 @@ export default function Dashboard() {
         <ol className="flex flex-wrap gap-y-3">
           {STEPS.map((s, i) => (
             <li key={s.status} className="flex items-center">
-              <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${i < idx ? 'bg-green-600 text-white' : i === idx ? 'bg-navy-700 text-white' : 'bg-slate-200 text-slate-500'}`}>{i < idx ? '✓' : i + 1}</span>
+              <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${i < idx ? 'bg-pine-600 text-white' : i === idx ? 'bg-navy-700 text-white' : 'bg-slate-200 text-slate-500'}`}>{i < idx ? '✓' : i + 1}</span>
               <span className={`ml-2 mr-4 text-xs ${i === idx ? 'font-semibold text-navy-800' : 'text-slate-500'}`}>{s.label}</span>
             </li>
           ))}
@@ -56,7 +56,7 @@ export default function Dashboard() {
         {step && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-navy-50 px-4 py-3 text-sm">
             <span><strong>Next:</strong> {step.next}</span>
-            <Link to={step.to} className="font-medium text-navy-700 underline">Go</Link>
+            <Link to={step.to} className="font-medium text-navy-700 underline decoration-dotted underline-offset-4">Go</Link>
           </div>
         )}
       </Card>
@@ -79,7 +79,7 @@ export default function Dashboard() {
                 <div key={d.department}>
                   <div className="mb-1 flex justify-between text-xs"><span className="font-medium">{d.department}</span><span className="text-slate-500">{d.registered} / {d.eligible}</span></div>
                   <div className="h-2.5 rounded-full bg-slate-100" style={{ width: `${(d.eligible / maxDept) * 100}%` }}>
-                    <div className="h-2.5 rounded-full bg-green-600" style={{ width: `${d.eligible ? (d.registered / d.eligible) * 100 : 0}%` }} />
+                    <div className="h-2.5 rounded-full bg-pine-600" style={{ width: `${d.eligible ? (d.registered / d.eligible) * 100 : 0}%` }} />
                   </div>
                 </div>
               ))}
@@ -91,7 +91,7 @@ export default function Dashboard() {
             <dt className="text-slate-500">Approved participants</dt><dd className="font-medium">{data.approved_participants}</dd>
             <dt className="text-slate-500">Assignment version</dt><dd className="font-medium">{data.assignments.version || '-'}</dd>
             <dt className="text-slate-500">Mapping validation</dt>
-            <dd className="font-medium">{data.assignments.version ? (data.assignments.valid ? <span className="text-green-700">Valid ({data.assignments.count})</span> : <span className="text-red-600">Problems</span>) : '-'}</dd>
+            <dd className="font-medium">{data.assignments.version ? (data.assignments.valid ? <span className="text-pine-600">Valid ({data.assignments.count})</span> : <span className="text-holly-600">Problems</span>) : '-'}</dd>
             <dt className="text-slate-500">Released</dt><dd className="font-medium">{fmtDateTime(ev.released_at)}</dd>
             <dt className="text-slate-500">Registration closes</dt><dd className="font-medium">{fmtDateTime(ev.registration_end)}</dd>
             <dt className="text-slate-500">Feedback responses</dt><dd className="font-medium">{data.feedback.responses}{data.feedback.average_rating ? ` (avg ${data.feedback.average_rating}/5)` : ''}</dd>
