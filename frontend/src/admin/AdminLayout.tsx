@@ -79,7 +79,7 @@ export default function AdminLayout() {
           )}
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 lg:p-8">
-          <Outlet />
+          <div key={location.pathname} className="rise"><Outlet /></div>
         </main>
       </div>
     </div>

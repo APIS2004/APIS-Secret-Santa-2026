@@ -27,11 +27,13 @@ export default function Dashboard() {
   if (!data.event)
     return (
       <>
-        <PageHeader title="Dashboard" />
-        <Empty>
-          No event yet. <Link className="font-medium text-navy-700 underline decoration-dotted underline-offset-4" to="/admin/event">Create the Secret Santa event</Link> to get started.
-          {data.employees_total === 0 && <> Then <Link className="font-medium text-navy-700 underline decoration-dotted underline-offset-4" to="/admin/employees">import the employee master</Link>.</>}
-        </Empty>
+        <PageHeader title="Welcome" subtitle="Four steps and the system runs the rest of Secret Santa for you." />
+        <Setup items={[
+          { label: 'Create the event', hint: 'Dates for 2026 are filled in already; add the budget and venue.', done: false, to: '/admin/event' },
+          { label: 'Approve it', hint: 'Confirms the details are final.', done: false },
+          { label: 'Arm automation', hint: 'Registration opens and closes, matches and reminders go out on their dates.', done: false },
+          { label: 'Share the link', hint: 'Copy the announcement, or print the QR poster for the notice board.', done: false },
+        ]} />
       </>
     )
 
@@ -43,6 +45,16 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader title="Dashboard" subtitle={`${ev.name} · Gift exchange ${fmtDate(ev.event_date)}`} />
+
+      {(!ev.automation_enabled && ['DRAFT', 'APPROVED', 'REGISTRATION_OPEN'].includes(ev.status)) && (
+        <Setup items={[
+          { label: 'Create the event', done: true },
+          { label: 'Approve it', hint: 'Event Settings, Lifecycle.', done: ev.status !== 'DRAFT', to: '/admin/event' },
+          { label: 'Fix the schedule', hint: ev.schedule_problems.join(' ') || 'All dates are in order.', done: ev.schedule_problems.length === 0, to: '/admin/event' },
+          { label: 'Arm automation', hint: 'Then every step runs on its date.', done: ev.automation_enabled, to: '/admin/event' },
+        ]} />
+      )}
+      {ev.automation_error && <div className="mb-6"><Alert tone="error">Automation stopped: {ev.automation_error} <Link to="/admin/event" className="font-semibold underline">Fix and re-arm</Link></Alert></div>}
 
       <Card className="mb-6">
         <ol className="flex flex-wrap gap-y-3">
@@ -116,5 +128,29 @@ export default function Dashboard() {
         )}
       </div>
     </>
+  )
+}
+
+function Setup({ items }: { items: { label: string; hint?: string; done: boolean; to?: string }[] }) {
+  const next = items.findIndex((i) => !i.done)
+  return (
+    <section className="honeycomb relative mb-6 overflow-hidden rounded-2xl border border-honey-300 bg-honey-50 p-5 sm:p-6">
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="font-display text-xl font-semibold text-navy-900">Get Secret Santa running</h2>
+        <span className="text-sm font-semibold text-honey-800">{items.filter((i) => i.done).length} of {items.length} done</span>
+      </div>
+      <ol className="grid gap-3 md:grid-cols-4">
+        {items.map((it, i) => (
+          <li key={it.label} className={`rounded-xl border bg-white p-4 transition ${i === next ? 'border-honey-500 shadow-[0_10px_24px_-16px_rgba(122,83,0,.6)]' : 'border-paper-200'}`}>
+            <div className="flex items-center gap-2">
+              <span className={`grid h-6 w-6 place-items-center rounded-full text-[11px] font-bold ${it.done ? 'bg-pine-600 text-white' : i === next ? 'bg-honey-500 text-navy-900' : 'bg-paper-200 text-slate-500'}`}>{it.done ? '✓' : i + 1}</span>
+              <span className={`text-sm font-semibold ${it.done ? 'text-slate-500 line-through decoration-slate-300' : 'text-navy-900'}`}>{it.label}</span>
+            </div>
+            {it.hint && !it.done && <p className="mt-2 text-xs leading-relaxed text-slate-600">{it.hint}</p>}
+            {it.to && i === next && <Link to={it.to} className="mt-3 inline-block text-xs font-semibold text-navy-700 underline decoration-dotted underline-offset-4">Do this now</Link>}
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }

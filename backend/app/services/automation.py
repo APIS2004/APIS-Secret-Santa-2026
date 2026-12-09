@@ -25,6 +25,7 @@ from app.services.event_flow import (
     generate,
     mark_ineligible_registrations,
     release,
+    remind_unconfirmed,
     send_campaign,
     validate_participants,
 )
@@ -51,6 +52,9 @@ def plan(event: Event) -> list[Step]:
     """The automation schedule derived from the event settings (times in IST)."""
     return [
         Step("open_registration", "Open registration", as_utc(event.registration_start)),
+        Step("confirmation_reminder", "Remind people who have not confirmed their email (a day before close)",
+             (as_utc(event.registration_end) - timedelta(hours=24)) if event.registration_end else None,
+             event.require_email_verification),
         Step("close_registration", "Close registration and email HR a summary", as_utc(event.registration_end)),
         Step("release_assignments", "Approve participants, generate, validate and email assignments",
              as_utc(event.assignment_release_at)),
@@ -160,7 +164,14 @@ def run_event(db: Session, event: Event, now: datetime | None = None) -> list[st
         _mark(event, "open_registration", detail="opened immediately")
         ran.append("open_registration")
 
+    if due("confirmation_reminder") and event.status == S.REGISTRATION_OPEN and not due("close_registration"):
+        n = remind_unconfirmed(db, event, run_key="auto")
+        _mark(event, "confirmation_reminder", detail=f"{n} reminders queued")
+        ran.append("confirmation_reminder")
+
     if due("close_registration") and event.status == S.REGISTRATION_OPEN:
+        if "confirmation_reminder" not in (event.automation_done or {}):
+            _mark(event, "confirmation_reminder", "skipped", "registration closed first")
         event.status = S.REGISTRATION_CLOSED
         marked = mark_ineligible_registrations(db, event)
         _mark(event, "close_registration", detail=f"{marked} marked ineligible")

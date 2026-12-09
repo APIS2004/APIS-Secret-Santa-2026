@@ -1,4 +1,4 @@
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'success' | 'ghost'
 
@@ -68,13 +68,35 @@ export function humanize(s: string) {
   return s.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase())
 }
 
+/** Animates a number from its previous value (respects reduced motion). */
+export function CountUp({ value }: { value: number }) {
+  const [shown, setShown] = useState(value)
+  const from = useRef(0)
+  useEffect(() => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const start = from.current
+    from.current = value
+    if (reduce || start === value) { setShown(value); return }
+    let raf = 0
+    const t0 = performance.now()
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / 700)
+      setShown(Math.round(start + (value - start) * (1 - Math.pow(1 - k, 3))))
+      if (k < 1) raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [value])
+  return <>{shown}</>
+}
+
 export function Stat({ label, value, hint, tone = 'navy' }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'navy' | 'green' | 'orange' | 'red' }) {
   const color = { navy: 'text-navy-800', green: 'text-pine-600', orange: 'text-honey-600', red: 'text-holly-600' }[tone]
   return (
     <div className="relative overflow-hidden rounded-2xl border border-paper-200 bg-white p-4 shadow-[0_8px_24px_-18px_rgba(20,33,61,.35)]">
       <span className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-honey-500 via-honey-300 to-transparent" />
       <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">{label}</div>
-      <div className={`font-display mt-1 text-3xl font-semibold tabular-nums ${color}`}>{value}</div>
+      <div className={`font-display mt-1 text-3xl font-semibold tabular-nums ${color}`}>{typeof value === 'number' ? <CountUp value={value} /> : value}</div>
       {hint && <div className="mt-1 text-xs text-slate-500">{hint}</div>}
     </div>
   )

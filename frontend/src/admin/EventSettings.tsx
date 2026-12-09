@@ -18,11 +18,11 @@ const ACTION_INFO: Record<string, { label: string; body: string; variant?: 'prim
 }
 
 const blank = {
-  name: 'APIS Secret Santa 2026', event_date: '2026-12-25', registration_start: '', registration_end: '', assignment_date: '2026-12-17',
+  name: 'APIS Secret Santa 2026', event_date: '2026-12-25', registration_start: '2026-12-10T10:00', registration_end: '2026-12-14T18:00', assignment_date: '2026-12-17',
   gift_budget: '', venue: '', instructions: '', eligible_locations: 'Head Office', active_statuses: 'Active',
   allow_mutual_pairs: false, avoid_same_department: false,
   allowed_email_domains: 'apisindia.com', departments: '', require_email_verification: true, require_master_match: false,
-  assignment_release_at: '', send_gift_reminder: true, gift_reminder_days: 3, send_final_reminder: true,
+  assignment_release_at: '2026-12-17T11:00', send_gift_reminder: true, gift_reminder_days: 3, send_final_reminder: true,
   send_event_day_email: true, send_feedback_request: true,
 }
 type Form = typeof blank

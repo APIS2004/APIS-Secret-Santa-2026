@@ -238,6 +238,20 @@ def validate_participants(db: Session, event: Event) -> ValidationReport:
     return r
 
 
+def remind_unconfirmed(db: Session, event: Event, run_key: str) -> int:
+    """Email everyone who registered but has not clicked their confirmation link. Once per run_key."""
+    if not event.require_email_verification:
+        return 0
+    regs = db.scalars(select(Registration).where(Registration.event_id == event.id, Registration.status == RegStatus.REGISTERED,
+                                                 Registration.email_verified_at.is_(None))).all()
+    n = 0
+    for g in regs:
+        if g.employee.email:
+            n += enqueue(db, key=f"confirmation_reminder:{event.id}:{g.employee_id}:{run_key}", template="confirmation_reminder",
+                         to_email=g.employee.email, event_id=event.id, employee_id=g.employee_id)
+    return n
+
+
 def counts_as_participant(event: Event, reg: Registration) -> bool:
     """Registered, and (when required) the email address has been confirmed."""
     if reg.status != RegStatus.REGISTERED:

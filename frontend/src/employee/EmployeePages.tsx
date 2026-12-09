@@ -93,7 +93,7 @@ export function Home() {
   return (
     <Shell
       lead="One colleague, one gift, and a little mystery before Christmas. Sign up once; we will email you who you are buying for."
-      countdownTo={ev?.event_date ? `${ev.event_date}T10:00:00+05:30` : null}
+      countdownTo={ev?.event_date ? `${ev.event_date}T00:00:00+05:30` : null}
     >
       <div className="grid gap-5 sm:grid-cols-5">
         <Panel className="sm:col-span-3">
@@ -244,7 +244,7 @@ export function MyPage() {
   const ev = me.event
 
   return (
-    <Shell countdownTo={ev.event_date ? `${ev.event_date}T10:00:00+05:30` : null}>
+    <Shell countdownTo={ev.event_date ? `${ev.event_date}T00:00:00+05:30` : null}>
       <div className="space-y-5">
         <Panel>
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -262,9 +262,19 @@ export function MyPage() {
             <dt className="text-slate-500">Registration closes</dt><dd className="font-medium">{fmtDateTime(ev.registration_end)}</dd>
           </dl>
           {ev.instructions && <p className="mt-4 whitespace-pre-line text-sm text-slate-700">{ev.instructions}</p>}
+          {ev.event_date && <div className="mt-4"><CalendarLink /></div>}
         </Panel>
 
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+
+        {(registered || me.assignment) && (
+          <Journey steps={[
+            { label: 'Signed up', done: true },
+            { label: 'Email confirmed', done: !!reg?.email_verified || !!me.assignment },
+            { label: 'Match sent', done: !!me.assignment, when: ev.assignment_date ? fmtDate(ev.assignment_date) : undefined },
+            { label: 'Gift exchange', done: false, when: fmtDate(ev.event_date) },
+          ]} />
+        )}
 
         {me.assignment ? (
           <Panel>
@@ -410,5 +420,32 @@ function GiftTag({ name, department }: { name: string; department: string | null
         {!shown && <span className="absolute inset-x-0 bottom-2 text-xs font-semibold text-navy-700 group-hover:underline">Tap to reveal</span>}
       </button>
     </div>
+  )
+}
+
+export function CalendarLink() {
+  return (
+    <a href="/api/v1/public/event.ics" download className="inline-flex items-center gap-2 rounded-lg border border-paper-200 bg-white px-3 py-2 text-sm font-semibold text-navy-800 transition hover:border-honey-300 hover:bg-honey-50">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+      Add the exchange to my calendar
+    </a>
+  )
+}
+
+function Journey({ steps }: { steps: { label: string; done: boolean; when?: string }[] }) {
+  const current = steps.findIndex((s) => !s.done)
+  return (
+    <ol className="rise grid grid-cols-4 gap-2 rounded-3xl border border-paper-200 bg-white px-4 py-5 sm:px-6" aria-label="Your progress">
+      {steps.map((s, i) => (
+        <li key={s.label} className="relative flex flex-col items-center text-center">
+          {i > 0 && <span className={`absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2 ${s.done || i === current ? 'bg-honey-500' : 'bg-paper-200'}`} style={{ marginRight: '1rem', width: 'calc(100% - 2rem)' }} />}
+          <span className={`relative z-10 grid h-8 w-8 place-items-center rounded-full text-xs font-bold transition ${s.done ? 'bg-pine-600 text-white' : i === current ? 'bg-honey-500 text-navy-900 ring-4 ring-honey-100' : 'bg-paper-200 text-slate-500'}`}>
+            {s.done ? <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 7.5l2.5 2.5L11 4.5" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg> : i + 1}
+          </span>
+          <span className={`mt-2 text-xs font-semibold ${i === current ? 'text-navy-900' : 'text-slate-600'}`}>{s.label}</span>
+          {s.when && <span className="text-[11px] text-slate-500">{s.when}</span>}
+        </li>
+      ))}
+    </ol>
   )
 }

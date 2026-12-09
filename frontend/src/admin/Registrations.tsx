@@ -22,6 +22,7 @@ export default function Registrations() {
 
   if (!event) return <Empty>Create an event first.</Empty>
   const editable = can.write && EDITABLE.includes(event.status)
+  const unconfirmed = (data?.items ?? []).filter((r) => r.status === 'registered' && !r.email_verified).length
   const items = (data?.items ?? []).filter((r) => !q || `${r.name} ${r.employee_code} ${r.email}`.toLowerCase().includes(q.toLowerCase()))
   const counts = (data?.items ?? []).reduce<Record<string, number>>((acc, r) => ({ ...acc, [r.status]: (acc[r.status] ?? 0) + 1 }), {})
 
@@ -44,7 +45,17 @@ export default function Registrations() {
       <PageHeader
         title="Registrations"
         subtitle={<span className="inline-flex items-center gap-2">{event.status === 'REGISTRATION_OPEN' && <span className="inline-flex items-center gap-1 text-pine-600"><span className="h-2 w-2 animate-pulse rounded-full bg-pine-600" />Live</span>} Updates every 10 seconds while registration is running.</span>}
-        actions={can.write && <Button variant="secondary" onClick={() => download(`/events/${event.id}/registrations/export`).catch(flash.fail)}>Export</Button>}
+        actions={can.write && (
+          <>
+            {event.status === 'REGISTRATION_OPEN' && event.require_email_verification && unconfirmed > 0 && (
+              <Button variant="secondary" onClick={() => ask('Remind unconfirmed colleagues',
+                `${unconfirmed} ${unconfirmed === 1 ? 'person has' : 'people have'} registered but not clicked their confirmation link. Send each a reminder with a fresh link? (At most once an hour.)`,
+                async () => { const r = await api<{ queued: number }>(`/events/${event.id}/registrations/remind-unconfirmed`, { method: 'POST' }); flash.ok(r.queued ? `${r.queued} reminders queued.` : 'Already reminded this hour.') },
+                'Send reminders')}>Remind {unconfirmed} unconfirmed</Button>
+            )}
+            <Button variant="secondary" onClick={() => download(`/events/${event.id}/registrations/export`).catch(flash.fail)}>Export</Button>
+          </>
+        )}
       />
       {flash.msg && <div className="mb-4"><Alert tone={flash.msg.tone}>{flash.msg.text}</Alert></div>}
       <Card>

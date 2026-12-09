@@ -7,6 +7,7 @@ import Emails from './admin/Emails'
 import Employees from './admin/Employees'
 import EventSettings from './admin/EventSettings'
 import Login from './admin/Login'
+import { Poster } from './admin/Automation'
 import { Account, Audit, Feedback, Users } from './admin/Misc'
 import Participants from './admin/Participants'
 import Registrations from './admin/Registrations'
@@ -18,6 +19,7 @@ function AdminApp() {
     <AdminProvider>
       <Routes>
         <Route path="login" element={<Login />} />
+        <Route path="poster" element={<Poster />} />
         <Route element={<AdminLayout />}>
           <Route index element={<Dashboard />} />
           <Route path="event" element={<EventSettings />} />

@@ -1,6 +1,8 @@
 """Public self-registration through one shared link. Duplicate-safe by employee ID and email."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from datetime import timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -53,6 +55,34 @@ def get_public_event(db: Session = Depends(get_db)):
             "require_email_verification": event.require_email_verification,
         }
     }
+
+
+def _ics_text(v: str) -> str:
+    return v.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+
+
+@router.get("/event.ics")
+def event_calendar(db: Session = Depends(get_db)):
+    """All-day calendar entry for the gift exchange (no time is guessed)."""
+    event = public_event(db)
+    if event is None or event.event_date is None:
+        raise HTTPException(404, "No gift exchange date yet.")
+    day = event.event_date
+    desc = "Bring your wrapped gift, labelled with your colleague's name."
+    if event.gift_budget:
+        desc += f" Budget: {event.gift_budget}."
+    lines = [
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//APIS India Limited//Secret Santa//EN", "CALSCALE:GREGORIAN",
+        "BEGIN:VEVENT", f"UID:secret-santa-{event.id}@apisindia.com", f"DTSTAMP:{utcnow():%Y%m%dT%H%M%SZ}",
+        f"DTSTART;VALUE=DATE:{day:%Y%m%d}", f"DTEND;VALUE=DATE:{day + timedelta(days=1):%Y%m%d}",
+        f"SUMMARY:{_ics_text(event.name + ': gift exchange')}", f"DESCRIPTION:{_ics_text(desc)}",
+    ]
+    if event.venue:
+        lines.append(f"LOCATION:{_ics_text(event.venue)}")
+    lines += ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Secret Santa gift exchange tomorrow", "TRIGGER:-PT15H",
+              "END:VALARM", "END:VEVENT", "END:VCALENDAR"]
+    return Response("\r\n".join(lines) + "\r\n", media_type="text/calendar; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="secret-santa-gift-exchange.ics"'})
 
 
 class SelfRegistrationIn(BaseModel):

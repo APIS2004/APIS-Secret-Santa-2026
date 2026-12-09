@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { api, fmtDate, fmtDateTime } from '../api'
 import { Alert, Button, Field, inputCls } from '../components/ui'
 import { GiftOpen } from '../components/festive'
-import { Panel, PreferenceFields, RequestLink, Shell, type Prefs } from './EmployeePages'
+import { CalendarLink, Panel, PreferenceFields, RequestLink, Shell, type Prefs } from './EmployeePages'
 
 interface PublicEvent {
   name: string
@@ -67,7 +67,7 @@ export default function Register() {
 
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const domainHint = event.allowed_email_domains.length ? `Your official ${event.allowed_email_domains.map((d) => '@' + d).join(' or ')} address.` : undefined
-  const countdown = event.event_date ? `${event.event_date}T10:00:00+05:30` : null
+  const countdown = event.event_date ? `${event.event_date}T00:00:00+05:30` : null
 
   const facts = (
     <aside className="rise rise-2 space-y-4 lg:sticky lg:top-6">
@@ -106,6 +106,7 @@ export default function Register() {
                 Open the email from the HR team and click <em>Confirm my registration</em>. Not there? Check spam, or <Link to="/" className="font-semibold underline">ask for a new link</Link>.
               </div>
             )}
+            {event.event_date && <div className="mt-6 flex justify-center"><CalendarLink /></div>}
           </Panel>
         ) : !event.registration_open ? (
           <Panel>

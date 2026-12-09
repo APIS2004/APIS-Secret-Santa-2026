@@ -10,3 +10,6 @@ backend/outbox
 **/*.db
 frontend/dist
 data
+frontend/test-results
+frontend/playwright-report
+frontend/e2e/.outbox

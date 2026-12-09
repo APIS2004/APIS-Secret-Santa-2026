@@ -14,6 +14,8 @@ from app.services.event_flow import (
     approve_participants,
     ensure_registration,
     mark_ineligible_registrations,
+    registration_is_open,
+    remind_unconfirmed,
     revoke_participants,
     send_invitations,
     validate_participants,
@@ -92,6 +94,17 @@ def invite(event_id: int, body: InviteIn, ctx: AdminContext = Depends(hr_admin),
           details={**result, "resend": body.resend, "targeted": bool(body.employee_ids)}, **ctx.audit_kwargs)
     db.commit()
     return result
+
+
+@router.post("/events/{event_id}/registrations/remind-unconfirmed")
+def remind_unconfirmed_now(event_id: int, ctx: AdminContext = Depends(hr_admin), db: Session = Depends(get_db)):
+    event = get_event(db, event_id, lock=True)
+    if not registration_is_open(event):
+        raise HTTPException(409, "Registration is not open.")
+    n = remind_unconfirmed(db, event, run_key="hr:" + utcnow().strftime("%Y%m%d%H"))  # at most one batch per hour
+    audit(db, "registrations.remind_unconfirmed", entity="event", entity_id=event.id, details={"queued": n}, **ctx.audit_kwargs)
+    db.commit()
+    return {"queued": n}
 
 
 class RegAction(BaseModel):

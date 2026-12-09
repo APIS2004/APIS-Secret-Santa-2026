@@ -211,3 +211,28 @@ def test_schedule_date_check():
     e = Event(name="x", registration_end=NOW + timedelta(days=2), assignment_release_at=NOW + timedelta(days=1),
               event_date=date.today() + timedelta(days=10))
     assert any("after registration closes" in p for p in validate_schedule(e))
+
+
+def test_confirmation_reminders_and_calendar(client):
+    eid = make_event(client, venue="Board room, 4th floor")
+    for p in PEOPLE:
+        self_register(*p)
+    tick(client)
+    ids = emp_ids(client)
+    verify(eid, ids["A100"])
+    r = client.post(f"/api/v1/events/{eid}/registrations/remind-unconfirmed")
+    assert r.status_code == 200 and r.json()["queued"] == 3
+    # Same hour again: no duplicates.
+    assert client.post(f"/api/v1/events/{eid}/registrations/remind-unconfirmed").json()["queued"] == 0
+
+    assert client.post(f"/api/v1/events/{eid}/automation/arm").status_code == 200
+    with SessionLocal() as db:
+        ev = db.get(Event, eid)
+        assert run_event(db, ev, now=NOW + timedelta(days=1, hours=1)) == ["confirmation_reminder"]
+        db.commit()
+        n = db.scalar(select(func.count(EmailJob.id)).where(EmailJob.template == "confirmation_reminder"))
+        assert n == 6  # 3 from HR + 3 automatic
+
+    ics = TestClient(app).get("/api/v1/public/event.ics")
+    assert ics.status_code == 200 and ics.headers["content-type"].startswith("text/calendar")
+    assert "DTSTART;VALUE=DATE:" in ics.text and r"Board room\, 4th floor" in ics.text

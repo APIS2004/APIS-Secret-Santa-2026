@@ -44,6 +44,7 @@ SUBJECTS = {
     "final_reminder": "Final reminder: {event} gift exchange",
     "test": "Test email: {event}",
     "registration_received": "Confirm your registration: {event}",
+    "confirmation_reminder": "Reminder: confirm your place in {event}",
     "celebration": "Today is the day: {event}",
     "feedback_request": "How was {event}? Share your feedback",
     "hr_summary": "[HR] {event}: {title}",
@@ -53,6 +54,7 @@ LINK_TEMPLATES = {
     "invitation": "invite",
     "registration_reminder": "invite",
     "registration_received": "invite",
+    "confirmation_reminder": "invite",
     "feedback_request": "invite",
     "login_link": "login",
 }
