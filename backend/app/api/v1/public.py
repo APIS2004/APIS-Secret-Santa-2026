@@ -1,5 +1,7 @@
 """Public self-registration through one shared link. Duplicate-safe by employee ID and email."""
 
+import base64
+import binascii
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -8,9 +10,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.ratelimit import limit
+from app.core.security import hash_token
 from app.database import get_db
 from app.deps import client_ip
-from app.models import Employee, Event, EventStatus, Registration, RegStatus, utcnow
+from app.models import AccessToken, Employee, Event, EventStatus, Feedback, Registration, RegStatus, as_utc, utcnow
 from app.services.audit import audit
 from app.services.eligibility import ineligibility_reasons
 from app.services.email.service import enqueue
@@ -96,8 +99,31 @@ class SelfRegistrationIn(BaseModel):
     interests: str | None = Field(None, max_length=2000)
     avoid: str | None = Field(None, max_length=2000)
     wishlist: str | None = Field(None, max_length=2000)
+    gift_image: str | None = Field(None, max_length=2_000_000)  # data URL, compressed in the browser
     consent: bool
     website: str | None = None  # honeypot: humans leave it empty
+
+
+MAX_IMAGE_BYTES = 1_200_000
+_IMAGE_MAGIC = ((b"\xff\xd8\xff", "image/jpeg"), (b"\x89PNG\r\n\x1a\n", "image/png"))
+
+
+def decode_image(data_url: str | None) -> tuple[bytes, str] | None:
+    """Accept a data URL holding a JPEG, PNG or WebP; trust the bytes, not the declared type."""
+    if not data_url:
+        return None
+    try:
+        payload = base64.b64decode(data_url.split(",", 1)[-1], validate=True)
+    except (binascii.Error, ValueError) as e:
+        raise HTTPException(400, "The photo could not be read. Please choose another picture.") from e
+    if len(payload) > MAX_IMAGE_BYTES:
+        raise HTTPException(400, "The photo is too large. Please choose a smaller picture.")
+    for magic, mime in _IMAGE_MAGIC:
+        if payload.startswith(magic):
+            return payload, mime
+    if payload[:4] == b"RIFF" and payload[8:12] == b"WEBP":
+        return payload, "image/webp"
+    raise HTTPException(400, "Please upload a JPG, PNG or WebP photo.")
 
 
 def _clean(v: str | None) -> str | None:
@@ -110,6 +136,7 @@ def self_register(body: SelfRegistrationIn, request: Request, db: Session = Depe
     limit(request, "public_register", 120, 600)  # office NAT: many employees share one IP
     if body.website:
         return {"status": "registered", "message": "Thank you."}  # silently drop bots
+    image = decode_image(body.gift_image)
     if not body.consent:
         raise HTTPException(400, "Please confirm that you want to take part.")
     current = public_event(db)
@@ -155,14 +182,19 @@ def self_register(body: SelfRegistrationIn, request: Request, db: Session = Depe
     reg = db.scalar(select(Registration).where(Registration.event_id == event.id, Registration.employee_id == emp.id))
     stamp = utcnow().strftime("%Y%m%d%H%M%S%f")
     if reg is not None and reg.status in (RegStatus.REGISTERED, RegStatus.INELIGIBLE):
-        # No duplicates: never create a second registration. Send the owner a link to view or edit instead.
-        enqueue(db, key=f"login_link:{event.id}:{emp.id}:{stamp}", template="login_link", to_email=email,
-                event_id=event.id, employee_id=emp.id)
+        # No duplicates: never create a second registration or overwrite the first.
         audit(db, "public.duplicate_attempt", actor_type="employee", actor_id=emp.id, actor_label=email, ip=client_ip(request),
               entity="registration", entity_id=reg.id)
+        if reg.status == RegStatus.REGISTERED and reg.email_verified_at is None and event.require_email_verification:
+            # Lost the confirmation email: send it again (at most once an hour).
+            enqueue(db, key=f"registration_received:{event.id}:{emp.id}:resend:{utcnow():%Y%m%d%H}",
+                    template="registration_received", to_email=emp.email or email, event_id=event.id, employee_id=emp.id)
+            db.commit()
+            return {"status": "already_registered",
+                    "message": "You have already registered. We have sent your confirmation email again; please click the link in it."}
         db.commit()
         return {"status": "already_registered",
-                "message": "You are already registered. We have emailed you a link to view or update your details."}
+                "message": "You are already registered, so nothing was changed. To update your details, please contact the HR team."}
 
     if reg is None:
         reg = Registration(event_id=event.id, employee_id=emp.id, source="self")
@@ -174,8 +206,12 @@ def self_register(body: SelfRegistrationIn, request: Request, db: Session = Depe
     reg.interests = _clean(body.interests)
     reg.avoid = _clean(body.avoid)
     reg.wishlist = _clean(body.wishlist)
+    reg.gift_image, reg.gift_image_type = image if image else (None, None)
+    if not event.require_email_verification:
+        reg.email_verified_at = utcnow()
     db.flush()
-    enqueue(db, key=f"registration_received:{event.id}:{emp.id}:{stamp}", template="registration_received", to_email=email,
+    template = "registration_received" if event.require_email_verification else "registration_confirmation"
+    enqueue(db, key=f"{template}:{event.id}:{emp.id}:{stamp}", template=template, to_email=email,
             event_id=event.id, employee_id=emp.id)
     audit(db, "public.registered", actor_type="employee", actor_id=emp.id, actor_label=email, ip=client_ip(request),
           entity="registration", entity_id=reg.id, details={"code": code})
@@ -185,3 +221,70 @@ def self_register(body: SelfRegistrationIn, request: Request, db: Session = Depe
     else:
         msg = "You are registered! A confirmation email is on its way."
     return {"status": "registered", "message": msg, "verification_required": event.require_email_verification}
+
+
+class TokenIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+
+
+def _token(db: Session, raw: str, purpose: str) -> AccessToken:
+    tok = db.scalar(select(AccessToken).where(AccessToken.token_hash == hash_token(raw), AccessToken.purpose == purpose)
+                    .with_for_update())
+    if tok is None or as_utc(tok.expires_at) < utcnow():
+        raise HTTPException(400, "This link is not valid or has expired.")
+    return tok
+
+
+@router.post("/confirm")
+def confirm_registration(body: TokenIn, request: Request, db: Session = Depends(get_db)):
+    """One click from the email: proves the address belongs to the person who registered. Safe to click twice."""
+    limit(request, "public_confirm", 120, 300)
+    tok = _token(db, body.token, "confirm")
+    reg = db.scalar(select(Registration).where(Registration.event_id == tok.event_id, Registration.employee_id == tok.employee_id))
+    event = db.get(Event, tok.event_id)
+    if reg is None or reg.status != RegStatus.REGISTERED:
+        raise HTTPException(409, "This registration is no longer active. Please contact the HR team.")
+    first = reg.email_verified_at is None
+    if first:
+        reg.email_verified_at = utcnow()
+        tok.used_at = utcnow()
+        enqueue(db, key=f"registration_confirmation:{event.id}:{reg.employee_id}", template="registration_confirmation",
+                to_email=reg.employee.email, event_id=event.id, employee_id=reg.employee_id)
+        audit(db, "public.confirmed", actor_type="employee", actor_id=reg.employee_id, actor_label=reg.employee.email,
+              ip=client_ip(request), entity="registration", entity_id=reg.id)
+    db.commit()
+    return {"status": "confirmed" if first else "already_confirmed", "name": reg.employee.name.split(" ")[0],
+            "event": {"name": event.name, "event_date": event.event_date, "assignment_release_at": event.assignment_release_at,
+                      "gift_budget": event.gift_budget, "venue": event.venue}}
+
+
+class FeedbackIn(TokenIn):
+    rating: int | None = Field(None, ge=1, le=5)
+    exchanged_gift: bool | None = None
+    budget_ok: bool | None = None
+    participate_next_year: bool | None = None
+    comments: str | None = Field(None, max_length=3000)
+
+
+@router.get("/feedback")
+def feedback_info(token: str, db: Session = Depends(get_db)):
+    tok = _token(db, token, "feedback")
+    emp = db.get(Employee, tok.employee_id)
+    event = db.get(Event, tok.event_id)
+    done = db.scalar(select(Feedback.id).where(Feedback.event_id == tok.event_id, Feedback.employee_id == tok.employee_id))
+    return {"name": emp.name.split(" ")[0], "event_name": event.name, "submitted": done is not None}
+
+
+@router.post("/feedback")
+def submit_feedback(body: FeedbackIn, request: Request, db: Session = Depends(get_db)):
+    limit(request, "public_feedback", 60, 300)
+    tok = _token(db, body.token, "feedback")
+    fb = db.scalar(select(Feedback).where(Feedback.event_id == tok.event_id, Feedback.employee_id == tok.employee_id))
+    if fb is None:
+        fb = Feedback(event_id=tok.event_id, employee_id=tok.employee_id)
+        db.add(fb)
+    for k, v in body.model_dump(exclude={"token"}).items():
+        setattr(fb, k, v.strip() if isinstance(v, str) else v)
+    tok.used_at = tok.used_at or utcnow()
+    db.commit()
+    return {"ok": True}

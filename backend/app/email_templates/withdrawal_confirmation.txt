@@ -1,8 +1,0 @@
-Hello {{ name }},
-
-You have withdrawn from {{ event_name }}. If this was a mistake, register again while registration is open:
-{{ manage_url }}
-
-Regards,
-APIS HR Team
-APIS India Limited

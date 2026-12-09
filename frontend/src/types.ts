@@ -74,6 +74,7 @@ export interface RegistrationRow {
   status: string
   approved: boolean
   has_wishlist: boolean
+  has_image: boolean
   source: string
   email_verified: boolean
   email_verified_at: string | null

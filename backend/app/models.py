@@ -1,6 +1,7 @@
 from datetime import date, datetime, timezone
 
 from sqlalchemy import (
+    LargeBinary,
     JSON,
     Boolean,
     CheckConstraint,
@@ -13,7 +14,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy import false, true, text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import deferred, Mapped, mapped_column, relationship
 
 from app.database import Base
 
@@ -179,6 +180,9 @@ class Registration(Base):
     wishlist: Mapped[str | None] = mapped_column(Text)
     source: Mapped[str] = mapped_column(String(16), default="invite", server_default="invite")  # self | invite | hr
     email_verified_at: Mapped[datetime | None] = mapped_column(TS)
+    # Optional photo of the gift idea (validated JPEG/PNG/WebP, compressed in the browser). Loaded only on request.
+    gift_image: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
+    gift_image_type: Mapped[str | None] = mapped_column(String(32))
     invited_at: Mapped[datetime | None] = mapped_column(TS)
     registered_at: Mapped[datetime | None] = mapped_column(TS)
     withdrawn_at: Mapped[datetime | None] = mapped_column(TS)

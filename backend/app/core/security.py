@@ -10,7 +10,7 @@ _hasher = PasswordHasher()  # Argon2id with library defaults
 # Computed once so failed lookups of unknown users still cost one verification.
 _DUMMY_HASH = _hasher.hash(secrets.token_urlsafe(16))
 
-MIN_PASSWORD_LENGTH = 12
+MIN_PASSWORD_LENGTH = 10
 
 
 def hash_password(password: str) -> str:

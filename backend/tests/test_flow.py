@@ -33,7 +33,7 @@ def setup_event(c: TestClient) -> int:
     r = c.post("/api/v1/events", json={
         "name": "APIS Secret Santa 2026", "event_date": "2026-12-25", "gift_budget": "Rs 300-500",
         "registration_start": (now - timedelta(hours=1)).isoformat(), "registration_end": (now + timedelta(days=3)).isoformat(),
-        "eligible_locations": "Head Office", "active_statuses": "Active",
+        "eligible_locations": "Head Office", "active_statuses": "Active", "allowed_email_domains": "apistest.in",
     })
     assert r.status_code == 200, r.text
     eid = r.json()["id"]
@@ -43,12 +43,20 @@ def setup_event(c: TestClient) -> int:
     return eid
 
 
-def employee_session(token: str) -> TestClient:
-    ec = TestClient(app)
-    r = ec.post("/api/v1/portal/session", json={"token": token})
-    assert r.status_code == 200, r.text
-    ec.headers["x-csrf-token"] = r.json()["csrf_token"]
-    return ec
+NAMES = {"E001": ("Asha Rao", "asha@apistest.in", "Finance"), "E002": ("Vikram Singh", "vikram@apistest.in", "Sales"),
+         "E003": ("Neha Gupta", "neha@apistest.in", "IT"), "E004": ("Rahul Mehta", "rahul@apistest.in", "HR")}
+
+
+def register(code: str, **extra):
+    name, email, dept = NAMES[code]
+    body = {"employee_code": code, "name": name, "email": email, "department": dept, "consent": True,
+            "wishlist": f"Wishlist of {code}"}
+    body.update(extra)
+    return TestClient(app).post("/api/v1/public/register", json=body)
+
+
+def confirm(token: str):
+    return TestClient(app).post("/api/v1/public/confirm", json={"token": token})
 
 
 def test_login_and_csrf(client):
@@ -82,30 +90,36 @@ def test_full_event_flow(client):
     assert client.post(f"/api/v1/events/{eid}/invitations", json={}).json()["queued"] == 0
     tick(client)
     assert len(outbox_messages()) == 4
+    # Invitations point to the shared registration form; there is no employee login.
+    assert "/register" in outbox_file(f"invitation_{eid}_")
 
-    # Each employee registers through their own link.
-    sessions = {}
-    for code, emp_id in [(e["employee_code"], e["id"]) for e in emps if e["eligible"]]:
-        msg = outbox_file(f"invitation_{eid}_{emp_id}")
-        token = extract_token(msg)
-        ec = employee_session(token)
-        # Token is single-use.
-        assert TestClient(app).post("/api/v1/portal/session", json={"token": token}).status_code == 400
-        r = ec.post("/api/v1/portal/register", json={"wishlist": f"Wishlist of {code}"})
-        assert r.status_code == 200, r.text
-        assert r.json()["registration"]["status"] == "registered"
-        sessions[code] = ec
-
-    # Withdraw and re-register works while open; employees cannot reach admin APIs.
-    assert sessions["E004"].post("/api/v1/portal/withdraw").json()["registration"]["status"] == "withdrawn"
-    assert sessions["E004"].post("/api/v1/portal/register", json={}).status_code == 200
-    assert sessions["E001"].get("/api/v1/employees").status_code == 401
+    # Each employee fills the form once and confirms from their inbox.
+    emp_ids = {e["employee_code"]: e["id"] for e in emps}
+    for code in ("E001", "E002", "E003", "E004"):
+        r = register(code)
+        assert r.status_code == 200 and r.json()["status"] == "registered", r.text
+    tick(client)
+    for code in ("E001", "E002", "E003", "E004"):
+        token = extract_token(outbox_file(f"registration_received_{eid}_{emp_ids[code]}_"))
+        assert confirm(token).json()["status"] == "confirmed"
+        assert confirm(token).json()["status"] == "already_confirmed"  # safe to click twice
+    # Master records are never overwritten by the form, and nobody can register twice.
+    assert register("E001", name="Someone Else").json()["status"] == "already_registered"
+    # HR withdraws and re-registers on an employee's behalf; anonymous callers cannot reach admin APIs.
+    regs = {r["employee_code"]: r for r in client.get(f"/api/v1/events/{eid}/registrations").json()["items"]}
+    assert regs["E001"]["name"] == "Asha Rao"
+    r = client.post(f"/api/v1/events/{eid}/employees/{emp_ids['E004']}/registration", json={"action": "withdraw"})
+    assert r.status_code == 200, r.text
+    r = client.post(f"/api/v1/events/{eid}/employees/{emp_ids['E004']}/registration", json={"action": "register"})
+    assert r.status_code == 200, r.text
+    assert TestClient(app).get("/api/v1/employees").status_code == 401
+    sessions = {"E001": 1, "E002": 1, "E003": 1, "E004": 1}
 
     # Cannot approve participants while registration is open.
     assert client.post(f"/api/v1/events/{eid}/participants/approve").status_code == 409
     assert client.post(f"/api/v1/events/{eid}/actions/close_registration").status_code == 200
-    # Registration closed: employees can no longer change.
-    assert sessions["E001"].post("/api/v1/portal/withdraw").status_code == 409
+    # Registration closed: the form refuses.
+    assert register("E002").status_code == 409
 
     v = client.get(f"/api/v1/events/{eid}/participants/validation").json()
     assert v["ok"] and v["final_participants"] == 4
@@ -133,11 +147,7 @@ def test_full_event_flow(client):
     assert client.post(f"/api/v1/events/{eid}/assignments/release").status_code == 409
     tick(client)
 
-    # Each participant sees only their own assignment, and the email matches.
-    for code, ec in sessions.items():
-        me = ec.get("/api/v1/portal/me").json()
-        assert me["assignment"]["recipient_name"] == mapping[code]
-    emp_ids = {e["employee_code"]: e["id"] for e in emps}
+    # Each participant's email names exactly their own colleague.
     for code in sessions:
         msg = outbox_file(f"assignment_{eid}_{emp_ids[code]}_v1")
         assert mapping[code] in msg
@@ -174,17 +184,17 @@ def test_viewer_cannot_see_assignments(client):
     assert hr.get("/api/v1/audit-logs").status_code == 403
 
 
-def test_request_link_does_not_leak(client):
-    setup_event(client)
-    ec = TestClient(app)
-    a = ec.post("/api/v1/portal/request-link", json={"email": "asha@apistest.in"}).json()
-    b = ec.post("/api/v1/portal/request-link", json={"email": "nobody@apistest.in"}).json()
-    assert a == b
+def test_lost_confirmation_email_is_resent_not_duplicated(client):
+    eid = setup_event(client)
+    assert register("E001").json()["status"] == "registered"
+    r = register("E001")
+    assert r.json()["status"] == "already_registered" and "again" in r.json()["message"]
+    assert register("E001").json()["status"] == "already_registered"
     tick(client)
-    msgs = [m for m in outbox_messages() if "login_link" in m]
-    assert len(msgs) == 1
-    ec2 = employee_session(extract_token(msgs[0]))
-    assert ec2.get("/api/v1/portal/me").json()["employee"]["employee_code"] == "E001"
+    msgs = [m for m in outbox_messages() if "registration_received" in m]
+    assert len(msgs) == 2  # original + one resend this hour
+    regs = client.get(f"/api/v1/events/{eid}/registrations").json()["items"]
+    assert len([r for r in regs if r["employee_code"] == "E001"]) == 1
 
 
 def test_ineligible_employee_cannot_register(client):

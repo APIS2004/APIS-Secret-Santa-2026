@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router'
 import { api, fmtDate, fmtDateTime } from '../api'
 import { Alert, Button, Field, inputCls } from '../components/ui'
 import { GiftOpen } from '../components/festive'
-import { CalendarLink, Panel, PreferenceFields, RequestLink, Shell, type Prefs } from './EmployeePages'
+import { CalendarLink, Panel, PreferenceFields, Shell, type Prefs } from './EmployeePages'
+import { PhotoPicker } from './PhotoPicker'
 
 interface PublicEvent {
   name: string
@@ -27,6 +27,7 @@ export default function Register() {
   const [event, setEvent] = useState<PublicEvent | null | undefined>(undefined)
   const [f, setF] = useState(blank)
   const [prefs, setPrefs] = useState<Prefs>({ gift_preference: '', interests: '', avoid: '', wishlist: '' })
+  const [photo, setPhoto] = useState<string | null>(null)
   const [consent, setConsent] = useState(false)
   const [website, setWebsite] = useState('') // honeypot
   const [busy, setBusy] = useState(false)
@@ -43,7 +44,7 @@ export default function Register() {
     setError(null)
     try {
       const r = await api<{ status: string; message: string }>('/public/register', {
-        body: { ...f, ...prefs, location: f.location || null, designation: f.designation || null, consent, website },
+        body: { ...f, ...prefs, gift_image: photo, location: f.location || null, designation: f.designation || null, consent, website },
       })
       setDone(r)
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -98,12 +99,12 @@ export default function Register() {
         {done ? (
           <Panel className="text-center">
             <GiftOpen />
-            <h2 className="font-display mt-2 text-3xl font-semibold text-navy-900">{done.status === 'registered' ? "You're on the list" : 'Check your inbox'}</h2>
+            <h2 className="font-display mt-2 text-3xl font-semibold text-navy-900">{done.status === 'registered' ? "You're on the list" : "You're already registered"}</h2>
             <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-slate-600">{done.message}</p>
             {done.status === 'registered' && event.require_email_verification && (
               <div className="mx-auto mt-6 max-w-md rounded-2xl border border-honey-300 bg-honey-50 p-4 text-left text-sm text-honey-800">
                 <strong className="block text-navy-900">One more step</strong>
-                Open the email from the HR team and click <em>Confirm my registration</em>. Not there? Check spam, or <Link to="/" className="font-semibold underline">ask for a new link</Link>.
+                Open the email from the HR team and click <em>Confirm my registration</em>. Not there? Check spam, or submit this form again with the same details and we will resend it.
               </div>
             )}
             {event.event_date && <div className="mt-6 flex justify-center"><CalendarLink /></div>}
@@ -111,8 +112,7 @@ export default function Register() {
         ) : !event.registration_open ? (
           <Panel>
             <h2 className="font-display text-2xl font-semibold text-navy-900">Registration is closed</h2>
-            <p className="mt-2 text-sm text-slate-600">Already signed up? Get a private link to see your details:</p>
-            <div className="mt-4"><RequestLink /></div>
+            <p className="mt-2 text-sm text-slate-600">Thank you to everyone who signed up. If you registered, your match will arrive by email. For any change, please contact the HR team.</p>
           </Panel>
         ) : (
           <Panel>
@@ -145,6 +145,7 @@ export default function Register() {
               </Section>
               <Section n={2} title="Gift hints" note="Only your Secret Santa sees these. A line or two is plenty.">
                 <PreferenceFields v={prefs} set={(k, val) => setPrefs({ ...prefs, [k]: val })} />
+                <div className="mt-4"><PhotoPicker value={photo} onChange={setPhoto} /></div>
               </Section>
               <div className="hidden" aria-hidden="true">
                 <label>Website<input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} /></label>
@@ -157,7 +158,7 @@ export default function Register() {
                 {error && <Alert tone="error">{error}</Alert>}
                 <div className="flex flex-wrap items-center gap-4">
                   <Button type="submit" variant="success" busy={busy} className="px-7 py-3 text-base">Register</Button>
-                  <p className="text-xs text-slate-500">One registration per person. You can change your hints later from the link we email you.</p>
+                  <p className="text-xs text-slate-500">One registration per person. For changes later, contact the HR team.</p>
                 </div>
               </div>
             </form>

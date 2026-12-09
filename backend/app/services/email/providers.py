@@ -10,7 +10,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from email.message import EmailMessage
 from email.utils import formataddr, make_msgid
 from pathlib import Path
@@ -27,6 +27,7 @@ class OutgoingEmail:
     html: str
     text: str
     idempotency_key: str
+    images: list[tuple[str, bytes, str]] = field(default_factory=list)  # (content id, bytes, image subtype)
 
 
 class EmailSendError(Exception):
@@ -51,6 +52,9 @@ def _build_message(settings: Settings, mail: OutgoingEmail) -> EmailMessage:
         # Embedded, so the logo shows without the reader clicking "load images".
         msg.get_payload()[1].add_related(_LOGO.read_bytes(), maintype="image", subtype="png", cid="<apis-logo>",
                                          filename="apis-logo.png", disposition="inline")
+    for cid, data, subtype in mail.images:
+        msg.get_payload()[1].add_related(data, maintype="image", subtype=subtype, cid=f"<{cid}>",
+                                         filename=f"{cid}.{subtype}", disposition="inline")
     return msg
 
 

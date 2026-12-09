@@ -11,7 +11,7 @@ import { Poster } from './admin/Automation'
 import { Account, Audit, Feedback, Users } from './admin/Misc'
 import Participants from './admin/Participants'
 import Registrations from './admin/Registrations'
-import { Home, Join, MyPage } from './employee/EmployeePages'
+import { Confirm, FeedbackPage } from './employee/EmployeePages'
 import Register from './employee/Register'
 
 function AdminApp() {
@@ -42,12 +42,12 @@ function AdminApp() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Home />} />
+      <Route path="/" element={<Register />} />
       <Route path="/register" element={<Register />} />
-      <Route path="/join" element={<Join />} />
-      <Route path="/me" element={<MyPage />} />
+      <Route path="/confirm" element={<Confirm />} />
+      <Route path="/feedback" element={<FeedbackPage />} />
       <Route path="/admin/*" element={<AdminApp />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<Navigate to="/register" replace />} />
     </Routes>
   )
 }

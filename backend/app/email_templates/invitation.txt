@@ -6,7 +6,7 @@ You are invited to join {{ event_name }}, our Head Office Christmas gift exchang
 {% endif %}{% if gift_budget %}Gift budget: {{ gift_budget }}
 {% endif %}{% if registration_end %}Register by: {{ registration_end }}
 {% endif %}
-Join here (personal link, works once, expires {{ link_expires }}):
+
 {{ link }}
 
 Regards,

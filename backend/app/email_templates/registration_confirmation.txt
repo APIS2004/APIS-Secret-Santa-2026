@@ -2,8 +2,9 @@ Hello {{ name }},
 
 You are registered for {{ event_name }}. Thank you for joining!
 
-You will receive your assignment by email{% if assignment_date %} around {{ assignment_date }}{% endif %}. To update your wishlist or withdraw before registration closes, visit:
-{{ manage_url }}
+You will receive your assignment by email{% if assignment_date %} around {{ assignment_date }}{% endif %}.
+
+If anything changes, reply to this email or contact the HR team.
 
 Regards,
 APIS HR Team

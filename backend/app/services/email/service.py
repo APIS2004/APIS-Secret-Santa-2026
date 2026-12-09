@@ -36,9 +36,7 @@ _text_env = Environment(loader=FileSystemLoader(_TEMPLATE_DIR), autoescape=False
 SUBJECTS = {
     "invitation": "You're invited: {event}",
     "registration_reminder": "Reminder: join {event} before registration closes",
-    "login_link": "Your sign-in link for {event}",
-    "registration_confirmation": "You're registered for {event}",
-    "withdrawal_confirmation": "You've withdrawn from {event}",
+    "registration_confirmation": "You are in the draw: {event}",
     "assignment": "Your {event} assignment is here!",
     "gift_reminder": "Gift reminder: {event}",
     "final_reminder": "Final reminder: {event} gift exchange",
@@ -49,14 +47,11 @@ SUBJECTS = {
     "feedback_request": "How was {event}? Share your feedback",
     "hr_summary": "[HR] {event}: {title}",
 }
-# Templates that carry a personal sign-in link, and the token purpose (controls expiry).
+# Templates that carry a personal single-use link: (token purpose, page it opens).
 LINK_TEMPLATES = {
-    "invitation": "invite",
-    "registration_reminder": "invite",
-    "registration_received": "invite",
-    "confirmation_reminder": "invite",
-    "feedback_request": "invite",
-    "login_link": "login",
+    "registration_received": ("confirm", "/confirm"),
+    "confirmation_reminder": ("confirm", "/confirm"),
+    "feedback_request": ("feedback", "/feedback"),
 }
 RETRY_DELAYS = [timedelta(minutes=2), timedelta(minutes=10), timedelta(minutes=30)]
 STUCK_AFTER = timedelta(minutes=10)
@@ -111,12 +106,9 @@ def _event_context(event: Event | None, settings: Settings) -> dict:
 
 
 def _mint_link(db: Session, job: EmailJob, settings: Settings) -> dict:
-    purpose = LINK_TEMPLATES[job.template]
+    purpose, page = LINK_TEMPLATES[job.template]
     raw = new_token()
-    if purpose == "invite":
-        expires = utcnow() + timedelta(days=settings.invite_token_days)
-    else:
-        expires = utcnow() + timedelta(minutes=settings.login_link_minutes)
+    expires = utcnow() + timedelta(days=settings.invite_token_days)
     db.add(
         AccessToken(
             token_hash=hash_token(raw),
@@ -127,9 +119,8 @@ def _mint_link(db: Session, job: EmailJob, settings: Settings) -> dict:
         )
     )
     return {
-        "link": f"{settings.public_base_url.rstrip('/')}/join?token={raw}",
+        "link": f"{settings.public_base_url.rstrip('/')}{page}?token={raw}",
         "link_expires": fmt_datetime(expires),
-        "link_minutes": settings.login_link_minutes,
     }
 
 
@@ -141,8 +132,11 @@ def render_job(db: Session, job: EmailJob, settings: Settings) -> OutgoingEmail:
     event = db.get(Event, job.event_id) if job.event_id else None
     employee = db.get(Employee, job.employee_id) if job.employee_id else None
     ctx: dict = {**_event_context(event, settings), "reply_to": settings.email_reply_to}
+    images: list[tuple[str, bytes, str]] = []
     ctx["name"] = employee.name if employee else ""
-    ctx["manage_url"] = f"{settings.public_base_url.rstrip('/')}/me"
+    ctx["register_url"] = f"{settings.public_base_url.rstrip('/')}/register"
+    if job.template in ("invitation", "registration_reminder"):
+        ctx["link"] = ctx["register_url"]
     ctx["portal_url"] = f"{settings.public_base_url.rstrip('/')}/admin"
     ctx["require_verification"] = bool(event.require_email_verification) if event else False
     ctx.update(job.context or {})
@@ -180,7 +174,13 @@ def render_job(db: Session, job: EmailJob, settings: Settings) -> OutgoingEmail:
             recipient_gift_preference=(reg.gift_preference if reg else "") or "",
             recipient_interests=(reg.interests if reg else "") or "",
             recipient_avoid=(reg.avoid if reg else "") or "",
+            recipient_has_image=False,
         )
+        if reg is not None and reg.gift_image_type:
+            image = db.scalar(select(Registration.gift_image).where(Registration.id == reg.id))
+            if image:
+                images.append(("gift-image", image, reg.gift_image_type.split("/")[-1]))
+                ctx["recipient_has_image"] = True
 
     ctx.setdefault("title", "")
     ctx.setdefault("lines", [])
@@ -193,16 +193,16 @@ def render_job(db: Session, job: EmailJob, settings: Settings) -> OutgoingEmail:
     if settings.email_redirect_to:
         subject = f"[TEST for {to}] {subject}"
         to = settings.email_redirect_to
-    return OutgoingEmail(to=to, subject=subject, html=html, text=text, idempotency_key=job.idempotency_key)
+    return OutgoingEmail(to=to, subject=subject, html=html, text=text, idempotency_key=job.idempotency_key, images=images)
 
 
 def preview(db: Session, template: str, event: Event | None) -> dict:
     """Render a template with sample values for HR preview. Never uses real assignment data."""
     settings = get_settings()
     ctx = {**_event_context(event, settings), "reply_to": settings.email_reply_to, "name": "Sample Employee",
-           "manage_url": f"{settings.public_base_url.rstrip('/')}/me",
-           "link": f"{settings.public_base_url.rstrip('/')}/join?token=SAMPLE", "link_expires": "(expiry date)",
-           "link_minutes": settings.login_link_minutes, "recipient_name": "Sample Colleague",
+           "link": f"{settings.public_base_url.rstrip('/')}/confirm?token=SAMPLE", "recipient_has_image": False,
+           "register_url": f"{settings.public_base_url.rstrip('/')}/register", "link_expires": "(expiry date)",
+           "recipient_name": "Sample Colleague",
            "recipient_department": "Sample Department", "recipient_wishlist": "Books, plants, coffee",
            "recipient_gift_preference": "Something for the desk", "recipient_interests": "Reading, cricket",
            "recipient_avoid": "No chocolates (allergy)", "require_verification": True,

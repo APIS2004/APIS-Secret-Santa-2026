@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, download, fmtDateTime } from '../api'
-import { Alert, Badge, Button, Card, Empty, humanize, inputCls, Modal, PageHeader, Spinner, statusTone, Table, td, useConfirm } from '../components/ui'
+import { Alert, Badge, Button, Card, Empty, Field, humanize, inputCls, Modal, PageHeader, Spinner, statusTone, Table, td, useConfirm } from '../components/ui'
 import { useFlash, useLoad, usePoll } from '../hooks'
 import type { RegistrationRow } from '../types'
 import { useAdmin } from './AdminContext'
@@ -34,7 +34,7 @@ export default function Registrations() {
     }, label)
 
   const resend = (r: RegistrationRow) =>
-    ask(`Resend invitation to ${r.name}`, 'A new personal link will be emailed. Earlier unused links stay valid until they expire.', async () => {
+    ask(`Resend invitation to ${r.name}`, 'The invitation with the registration link is emailed again.', async () => {
       const res = await api<{ queued: number }>(`/events/${event.id}/invitations`, { body: { resend: true, employee_ids: [r.employee_id] } })
       flash.ok(res.queued ? 'Invitation queued.' : 'Nothing queued.')
       await reload()
@@ -82,7 +82,7 @@ export default function Registrations() {
                   {r.ineligible_reasons.length > 0 && <div className="text-xs text-holly-600">{r.ineligible_reasons.join(', ')}</div>}
                 </td>
                 <td className={td}>{r.email_verified ? <Badge tone="green">Confirmed</Badge> : r.status === 'registered' ? <Badge tone="orange">Waiting</Badge> : '-'}</td>
-                <td className={td}>{r.has_wishlist ? <button className="text-xs font-medium text-navy-700 underline decoration-dotted underline-offset-4" onClick={() => setDetail(r)}>View</button> : '-'}</td>
+                <td className={td}><button className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy-700 underline decoration-dotted underline-offset-4" onClick={() => setDetail(r)}>{r.has_image && <svg width="13" height="13" viewBox="0 0 24 24" aria-label="has photo"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="9" cy="10" r="2" fill="currentColor" /></svg>}{r.has_wishlist ? 'Open' : 'Details'}</button></td>
                 <td className={td}>{fmtDateTime(r.registered_at)}</td>
                 <td className={`${td} space-x-2 text-xs`}>
                   {editable && r.status !== 'registered' && r.ineligible_reasons.length === 0 && <button className="font-medium text-pine-600 underline" onClick={() => act(r, 'register', 'Register')}>Register</button>}
@@ -96,18 +96,76 @@ export default function Registrations() {
         )}
       </Card>
       <Modal open={!!detail} title={detail ? `${detail.name} (${detail.employee_code})` : ''} onClose={() => setDetail(null)}>
-        {detail && (
-          <dl className="space-y-3 text-sm">
-            <div><dt className="text-slate-500">Department</dt><dd>{detail.department}{detail.designation ? ` · ${detail.designation}` : ''}</dd></div>
-            <div><dt className="text-slate-500">Would like</dt><dd className="whitespace-pre-line">{detail.gift_preference || '-'}</dd></div>
-            <div><dt className="text-slate-500">Interests</dt><dd className="whitespace-pre-line">{detail.interests || '-'}</dd></div>
-            <div><dt className="text-slate-500">Please avoid</dt><dd className="whitespace-pre-line">{detail.avoid || '-'}</dd></div>
-            <div><dt className="text-slate-500">Wishlist</dt><dd className="whitespace-pre-line">{detail.wishlist || '-'}</dd></div>
-            <div><dt className="text-slate-500">Signed up via</dt><dd>{detail.source === 'self' ? 'Registration link' : humanize(detail.source)} · {fmtDateTime(detail.registered_at)}</dd></div>
-          </dl>
-        )}
+        {detail && <RegistrationDetail eventId={event.id} r={detail} editable={can.write && !['ASSIGNMENTS_RELEASED', 'EVENT_COMPLETED', 'ARCHIVED'].includes(event.status)}
+          onSaved={async (msg) => { flash.ok(msg); setDetail(null); await reload() }} />}
       </Modal>
       {dialog}
     </>
+  )
+}
+
+function RegistrationDetail({ eventId, r, editable, onSaved }: { eventId: number; r: RegistrationRow; editable: boolean; onSaved: (msg: string) => Promise<void> }) {
+  const [edit, setEdit] = useState(false)
+  const [f, setF] = useState({ name: r.name, department: r.department ?? '', gift_preference: r.gift_preference ?? '', interests: r.interests ?? '', avoid: r.avoid ?? '', wishlist: r.wishlist ?? '' })
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  async function save(extra: Record<string, unknown> = {}, msg = `Saved changes for ${r.name}.`) {
+    setBusy(true); setErr(null)
+    try { await api(`/events/${eventId}/registrations/${r.id}`, { method: 'PUT', body: edit ? { ...f, ...extra } : extra }); await onSaved(msg) }
+    catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+  }
+  const row = (k: string, v: string | null) => <div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{k}</dt><dd className="mt-0.5 whitespace-pre-line text-navy-900">{v || '-'}</dd></div>
+  return (
+    <div className="space-y-4 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone={statusTone(r.status)}>{humanize(r.status)}</Badge>
+        {r.status === 'registered' && (r.email_verified ? <Badge tone="green">Email confirmed</Badge> : <Badge tone="orange">Waiting for confirmation</Badge>)}
+        <span className="text-xs text-slate-500">{r.source === 'self' ? 'Registration link' : humanize(r.source)} · {fmtDateTime(r.registered_at)}</span>
+      </div>
+      {r.has_image && (
+        <a href={`/api/v1/events/${eventId}/registrations/${r.id}/image`} target="_blank" rel="noreferrer" className="block">
+          <img src={`/api/v1/events/${eventId}/registrations/${r.id}/image`} alt={`Gift idea from ${r.name}`} className="max-h-64 w-full rounded-xl border border-paper-200 bg-paper object-contain" />
+        </a>
+      )}
+      {!edit ? (
+        <dl className="grid gap-3 sm:grid-cols-2">
+          {row('Email', r.email)}
+          {row('Department', [r.department, r.designation].filter(Boolean).join(' · '))}
+          {row('Would like', r.gift_preference)}
+          {row('Interests', r.interests)}
+          <div className="sm:col-span-2">{row('Please avoid', r.avoid)}</div>
+          <div className="sm:col-span-2">{row('Wishlist', r.wishlist)}</div>
+        </dl>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Name"><input className={inputCls} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+          <Field label="Department"><input className={inputCls} value={f.department} onChange={(e) => setF({ ...f, department: e.target.value })} /></Field>
+          <div className="sm:col-span-2"><Field label="Would like"><input className={inputCls} value={f.gift_preference} onChange={(e) => setF({ ...f, gift_preference: e.target.value })} /></Field></div>
+          <div className="sm:col-span-2"><Field label="Interests"><textarea className={inputCls} rows={2} value={f.interests} onChange={(e) => setF({ ...f, interests: e.target.value })} /></Field></div>
+          <div className="sm:col-span-2"><Field label="Please avoid"><textarea className={inputCls} rows={2} value={f.avoid} onChange={(e) => setF({ ...f, avoid: e.target.value })} /></Field></div>
+          <div className="sm:col-span-2"><Field label="Wishlist"><textarea className={inputCls} rows={2} value={f.wishlist} onChange={(e) => setF({ ...f, wishlist: e.target.value })} /></Field></div>
+        </div>
+      )}
+      {err && <Alert tone="error">{err}</Alert>}
+      {editable && (
+        <div className="flex flex-wrap gap-2 border-t border-paper-200 pt-4">
+          {edit ? (
+            <>
+              <Button busy={busy} onClick={() => save()}>Save</Button>
+              <Button variant="secondary" onClick={() => setEdit(false)}>Cancel</Button>
+            </>
+          ) : (
+            <>
+              <Button variant="secondary" onClick={() => setEdit(true)}>Edit details</Button>
+              {r.status === 'registered' && !r.email_verified && (
+                <Button variant="secondary" busy={busy} onClick={() => save({ mark_confirmed: true }, `${r.name} is now confirmed.`)}>Mark as confirmed</Button>
+              )}
+              {r.has_image && <Button variant="ghost" busy={busy} onClick={() => save({ remove_image: true }, 'Photo removed.')}>Remove photo</Button>}
+            </>
+          )}
+        </div>
+      )}
+      {!editable && <p className="text-xs text-slate-500">Details are locked once assignments have been emailed.</p>}
+    </div>
   )
 }

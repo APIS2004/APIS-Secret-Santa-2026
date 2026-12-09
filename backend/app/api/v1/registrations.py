@@ -1,5 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -36,7 +36,8 @@ def reg_out(r: Registration, event) -> dict:
         "location": e.location,
         "status": r.status,
         "approved": r.approved,
-        "has_wishlist": bool(r.wishlist or r.gift_preference or r.interests),
+        "has_wishlist": bool(r.wishlist or r.gift_preference or r.interests or r.gift_image_type),
+        "has_image": bool(r.gift_image_type),
         "source": r.source,
         "email_verified": r.email_verified_at is not None,
         "email_verified_at": r.email_verified_at,
@@ -94,6 +95,67 @@ def invite(event_id: int, body: InviteIn, ctx: AdminContext = Depends(hr_admin),
           details={**result, "resend": body.resend, "targeted": bool(body.employee_ids)}, **ctx.audit_kwargs)
     db.commit()
     return result
+
+
+def _reg(db: Session, event_id: int, reg_id: int) -> Registration:
+    r = db.get(Registration, reg_id)
+    if r is None or r.event_id != event_id:
+        raise HTTPException(404, "Registration not found.")
+    return r
+
+
+@router.get("/events/{event_id}/registrations/{reg_id}/image")
+def registration_image(event_id: int, reg_id: int, ctx: AdminContext = Depends(any_admin), db: Session = Depends(get_db)):
+    r = _reg(db, event_id, reg_id)
+    data = db.scalar(select(Registration.gift_image).where(Registration.id == r.id))
+    if not data or not r.gift_image_type:
+        raise HTTPException(404, "No photo.")
+    return Response(data, media_type=r.gift_image_type, headers={"Cache-Control": "private, max-age=600",
+                                                                 "X-Content-Type-Options": "nosniff",
+                                                                 "Content-Disposition": "inline"})
+
+
+class RegEditIn(BaseModel):
+    name: str | None = Field(None, min_length=2, max_length=200)
+    department: str | None = Field(None, max_length=120)
+    designation: str | None = Field(None, max_length=120)
+    gift_preference: str | None = Field(None, max_length=500)
+    interests: str | None = Field(None, max_length=2000)
+    avoid: str | None = Field(None, max_length=2000)
+    wishlist: str | None = Field(None, max_length=2000)
+    remove_image: bool = False
+    mark_confirmed: bool = False
+
+
+@router.put("/events/{event_id}/registrations/{reg_id}")
+def edit_registration(event_id: int, reg_id: int, body: RegEditIn, ctx: AdminContext = Depends(hr_admin),
+                      db: Session = Depends(get_db)):
+    """HR corrects details for an employee (they have no login). Locked once assignments are released."""
+    event = get_event(db, event_id, lock=True)
+    if event.status in (EventStatus.ASSIGNMENTS_RELEASED, EventStatus.EVENT_COMPLETED, EventStatus.ARCHIVED):
+        raise HTTPException(409, "Assignments are already out; details can no longer change.")
+    r = _reg(db, event_id, reg_id)
+    changed: dict = {}
+    for k in ("gift_preference", "interests", "avoid", "wishlist"):
+        v = getattr(body, k)
+        if v is not None and (v.strip() or None) != getattr(r, k):
+            setattr(r, k, v.strip() or None)
+            changed[k] = True
+    e = r.employee
+    for k in ("name", "department", "designation"):
+        v = getattr(body, k)
+        if v is not None and v.strip() and v.strip() != getattr(e, k):
+            setattr(e, k, v.strip())
+            changed[k] = True
+    if body.remove_image and r.gift_image_type:
+        r.gift_image, r.gift_image_type = None, None
+        changed["image_removed"] = True
+    if body.mark_confirmed and r.email_verified_at is None:
+        r.email_verified_at = utcnow()
+        changed["confirmed_by_hr"] = True
+    audit(db, "registration.edited", entity="registration", entity_id=r.id, details=changed, **ctx.audit_kwargs)
+    db.commit()
+    return reg_out(r, event)
 
 
 @router.post("/events/{event_id}/registrations/remind-unconfirmed")

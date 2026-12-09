@@ -71,6 +71,6 @@ def outbox_file(prefix: str) -> str:
 def extract_token(message: str) -> str:
     # Quoted-printable may wrap lines; undo soft breaks first.
     flat = message.replace("=\n", "").replace("=3D", "=")
-    m = re.search(r"/join\?token=([A-Za-z0-9_\-]+)", flat)
+    m = re.search(r"\?token=([A-Za-z0-9_\-]+)", flat)
     assert m, "no token link in message"
     return m.group(1)

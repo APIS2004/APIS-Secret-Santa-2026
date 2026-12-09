@@ -50,14 +50,11 @@ def self_register(code, name, email, dept, **extra):
     return TestClient(app).post("/api/v1/public/register", json=body)
 
 
-def verify(eid: int, emp_id: int) -> TestClient:
+def verify(eid: int, emp_id: int) -> None:
     msg = outbox_file(f"registration_received_{eid}_{emp_id}_")
-    ec = TestClient(app)
-    r = ec.post("/api/v1/portal/session", json={"token": extract_token(msg)})
+    r = TestClient(app).post("/api/v1/public/confirm", json={"token": extract_token(msg)})
     assert r.status_code == 200, r.text
-    assert r.json()["verified_now"] is True
-    ec.headers["x-csrf-token"] = r.json()["csrf_token"]
-    return ec
+    assert r.json()["status"] == "confirmed"
 
 
 def emp_ids(c) -> dict[str, int]:
@@ -236,3 +233,69 @@ def test_confirmation_reminders_and_calendar(client):
     ics = TestClient(app).get("/api/v1/public/event.ics")
     assert ics.status_code == 200 and ics.headers["content-type"].startswith("text/calendar")
     assert "DTSTART;VALUE=DATE:" in ics.text and r"Board room\, 4th floor" in ics.text
+
+
+PNG = (b"\x89PNG\r\n\x1a\n" + b"\x00" * 64)
+
+
+def test_gift_photo_upload_view_and_email(client):
+    import base64
+
+    eid = make_event(client)
+    data = "data:image/png;base64," + base64.b64encode(PNG).decode()
+    assert self_register(*PEOPLE[0], gift_image=data).status_code == 200
+    # Wrong file type disguised as an image is refused.
+    bad = "data:image/png;base64," + base64.b64encode(b"<svg onload=alert(1)>").decode()
+    assert self_register(*PEOPLE[1], gift_image=bad).status_code == 400
+    for p in PEOPLE[1:]:
+        self_register(*p)
+    tick(client)
+    ids = emp_ids(client)
+    for code in ids:
+        verify(eid, ids[code])
+    regs = {r["employee_code"]: r for r in client.get(f"/api/v1/events/{eid}/registrations").json()["items"]}
+    assert regs["A100"]["has_image"] and not regs["A101"]["has_image"]
+    img = client.get(f"/api/v1/events/{eid}/registrations/{regs['A100']['id']}/image")
+    assert img.status_code == 200 and img.headers["content-type"] == "image/png" and img.content == PNG
+    assert TestClient(app).get(f"/api/v1/events/{eid}/registrations/{regs['A100']['id']}/image").status_code == 401
+
+    # HR corrects a detail for an employee (no employee login exists).
+    r = client.put(f"/api/v1/events/{eid}/registrations/{regs['A101']['id']}", json={"avoid": "Nothing with nuts"})
+    assert r.status_code == 200 and r.json()["avoid"] == "Nothing with nuts"
+
+    client.post(f"/api/v1/events/{eid}/actions/close_registration")
+    client.post(f"/api/v1/events/{eid}/participants/approve")
+    client.post(f"/api/v1/events/{eid}/assignments/generate")
+    client.post(f"/api/v1/events/{eid}/assignments/approve")
+    assert client.post(f"/api/v1/events/{eid}/assignments/release").status_code == 200
+    tick(client)
+    with SessionLocal() as db:
+        from app.models import Assignment
+        santa = db.scalar(select(Assignment.santa_employee_id).where(Assignment.recipient_employee_id == ids["A100"]))
+    raw = outbox_file(f"assignment_{eid}_{santa}_v1")
+    assert "cid:gift-image" in raw and "Content-ID: <gift-image>" in raw
+    # Details lock once assignments are out.
+    assert client.put(f"/api/v1/events/{eid}/registrations/{regs['A101']['id']}", json={"avoid": "x"}).status_code == 409
+
+
+def test_feedback_link_without_login(client):
+    eid = make_event(client)
+    for p in PEOPLE:
+        self_register(*p)
+    tick(client)
+    ids = emp_ids(client)
+    for code in ids:
+        verify(eid, ids[code])
+    client.post(f"/api/v1/events/{eid}/actions/close_registration")
+    client.post(f"/api/v1/events/{eid}/participants/approve")
+    client.post(f"/api/v1/events/{eid}/assignments/generate")
+    client.post(f"/api/v1/events/{eid}/assignments/approve")
+    client.post(f"/api/v1/events/{eid}/assignments/release")
+    r = client.post(f"/api/v1/events/{eid}/campaigns/run-now", json={"campaign": "feedback_request"})
+    assert r.status_code == 200, r.text
+    tick(client)
+    token = extract_token(outbox_file(f"feedback_request_{eid}_{ids['A100']}"))
+    info = TestClient(app).get(f"/api/v1/public/feedback?token={token}").json()
+    assert info["name"] == "Asha" and info["submitted"] is False
+    assert TestClient(app).post("/api/v1/public/feedback", json={"token": token, "rating": 5, "comments": "Lovely"}).status_code == 200
+    assert TestClient(app).get(f"/api/v1/public/feedback?token={token}").json()["submitted"] is True

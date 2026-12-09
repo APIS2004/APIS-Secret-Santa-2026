@@ -1,8 +1,8 @@
 import { Link } from 'react-router'
 import { api, fmtDate, fmtDateTime } from '../api'
-import { Alert, Card, Empty, PageHeader, Spinner, Stat } from '../components/ui'
+import { Alert, Badge, Card, Empty, PageHeader, Spinner, Stat } from '../components/ui'
 import { useLoad, usePoll } from '../hooks'
-import type { Dashboard as D } from '../types'
+import type { Dashboard as D, RegistrationRow } from '../types'
 import { useAdmin } from './AdminContext'
 
 const STEPS: { status: string; label: string; next: string; to: string }[] = [
@@ -72,6 +72,11 @@ export default function Dashboard() {
           </div>
         )}
       </Card>
+
+      <div className="mb-6 grid gap-6 lg:grid-cols-[1fr_380px]">
+        <NextUp ev={ev} />
+        <RecentSignups eventId={ev.id} />
+      </div>
 
       <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4 xl:grid-cols-7">
         <Stat label="Eligible" value={data.eligible} hint={`${data.employees_total} in master`} />
@@ -152,5 +157,67 @@ function Setup({ items }: { items: { label: string; hint?: string; done: boolean
         ))}
       </ol>
     </section>
+  )
+}
+
+function NextUp({ ev }: { ev: NonNullable<D['event']> }) {
+  const next = ev.automation_plan.find((p) => p.state === 'scheduled')
+  const done = ev.automation_plan.filter((p) => ['done', 'skipped'].includes(p.state)).length
+  return (
+    <section className="relative overflow-hidden rounded-2xl bg-navy-900 p-6 text-white">
+      <div className="honeycomb absolute inset-0 opacity-70" />
+      <div className="relative">
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-honey-300">Control centre</p>
+          <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ${ev.automation_enabled ? 'bg-pine-600/90' : 'bg-white/10'}`}>
+            <span className={`h-2 w-2 rounded-full ${ev.automation_enabled ? 'live-dot bg-white' : 'bg-navy-300'}`} />
+            {ev.automation_enabled ? 'Automation running' : 'Automation off'}
+          </span>
+        </div>
+        {next ? (
+          <>
+            <p className="mt-4 text-sm text-navy-100">Next automatic step</p>
+            <p className="font-display mt-1 text-2xl font-semibold">{next.label}</p>
+            <p className="mt-1 text-honey-300">{next.at_ist}</p>
+          </>
+        ) : (
+          <p className="font-display mt-4 text-2xl font-semibold">{ev.status === 'EVENT_COMPLETED' ? 'All done. Merry Christmas!' : 'No step scheduled'}</p>
+        )}
+        <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-white/10">
+          <div className="h-full rounded-full bg-honey-500 transition-[width] duration-700" style={{ width: `${(done / Math.max(1, ev.automation_plan.length)) * 100}%` }} />
+        </div>
+        <p className="mt-2 text-xs text-navy-300">{done} of {ev.automation_plan.length} steps complete</p>
+        <div className="mt-5 flex flex-wrap gap-2 text-sm">
+          <Link to="/admin/event" className="rounded-lg bg-white/10 px-3 py-1.5 font-semibold hover:bg-white/20">Schedule</Link>
+          <Link to="/admin/registrations" className="rounded-lg bg-white/10 px-3 py-1.5 font-semibold hover:bg-white/20">Registrations</Link>
+          <Link to="/admin/emails" className="rounded-lg bg-white/10 px-3 py-1.5 font-semibold hover:bg-white/20">Emails</Link>
+          <a href="/admin/poster" target="_blank" rel="noreferrer" className="rounded-lg bg-white/10 px-3 py-1.5 font-semibold hover:bg-white/20">Poster</a>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function RecentSignups({ eventId }: { eventId: number }) {
+  const { data, reload } = useLoad(() => api<{ items: RegistrationRow[] }>(`/events/${eventId}/registrations`), [eventId])
+  usePoll(reload, 10000)
+  const items = (data?.items ?? []).filter((r) => r.registered_at).sort((a, b) => (b.registered_at ?? '').localeCompare(a.registered_at ?? '')).slice(0, 6)
+  return (
+    <Card title={<span className="flex items-center gap-2">Latest sign-ups <span className="live-dot h-2 w-2 rounded-full bg-pine-600" /></span>}>
+      {items.length === 0 ? <p className="text-sm text-slate-500">Nobody yet. Share the link from Event Settings.</p> : (
+        <ul className="space-y-3">
+          {items.map((r) => (
+            <li key={r.id} className="rise flex items-center gap-3 text-sm">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-honey-100 text-xs font-bold text-honey-800">{r.name.split(' ').map((p) => p[0]).slice(0, 2).join('')}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold text-navy-900">{r.name}</span>
+                <span className="text-xs text-slate-500">{r.department} · {fmtDateTime(r.registered_at)}</span>
+              </span>
+              {r.email_verified ? <Badge tone="green">Confirmed</Badge> : <Badge tone="orange">Waiting</Badge>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   )
 }
