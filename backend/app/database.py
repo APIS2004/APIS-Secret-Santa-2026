@@ -1,7 +1,10 @@
 import ssl
 from collections.abc import Iterator
 
+from urllib.parse import unquote
+
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import get_settings
@@ -13,9 +16,12 @@ class Base(DeclarativeBase):
 
 def make_engine(url: str | None = None):
     settings = get_settings()
-    url = url or settings.sqlalchemy_url
+    url = make_url(url or settings.sqlalchemy_url)
+    if url.database and not url.drivername.startswith("sqlite"):
+        # Database names may be percent-encoded in the URL (e.g. spaces as %20).
+        url = url.set(database=unquote(url.database))
     kwargs: dict = {"pool_pre_ping": True}
-    if url.startswith("sqlite"):
+    if url.drivername.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
     else:
         # TLS with certificate and hostname verification (equivalent to sslmode=verify-full).

@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy-50: #eef2f9;
+  --color-navy-100: #d7e0f0;
+  --color-navy-600: #24427a;
+  --color-navy-700: #1b3363;
+  --color-navy-800: #14264b;
+  --color-navy-900: #0d1a35;
+  --color-festive-red: #b91c1c;
+  --color-festive-green: #15803d;
+  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html, body, #root { height: 100%; }
+body { @apply bg-slate-50 text-slate-800 antialiased; }

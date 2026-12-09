@@ -1,0 +1,119 @@
+import { Link } from 'react-router'
+import { api, fmtDate, fmtDateTime } from '../api'
+import { Alert, Card, Empty, PageHeader, Spinner, Stat } from '../components/ui'
+import { useLoad } from '../hooks'
+import type { Dashboard as D } from '../types'
+import { useAdmin } from './AdminContext'
+
+const STEPS: { status: string; label: string; next: string; to: string }[] = [
+  { status: 'DRAFT', label: 'Draft', next: 'Review event settings and approve the event.', to: '/admin/event' },
+  { status: 'APPROVED', label: 'Approved', next: 'Open registration, then send invitations.', to: '/admin/event' },
+  { status: 'REGISTRATION_OPEN', label: 'Registration open', next: 'Send invitations and reminders; close registration at the deadline.', to: '/admin/emails' },
+  { status: 'REGISTRATION_CLOSED', label: 'Registration closed', next: 'Validate and approve the participant list.', to: '/admin/participants' },
+  { status: 'PARTICIPANTS_APPROVED', label: 'Participants approved', next: 'Generate assignments.', to: '/admin/assignments' },
+  { status: 'ASSIGNMENTS_GENERATED', label: 'Assignments generated', next: 'Review validation, approve, then release.', to: '/admin/assignments' },
+  { status: 'ASSIGNMENTS_RELEASED', label: 'Released', next: 'Monitor email delivery and schedule reminders.', to: '/admin/emails' },
+  { status: 'EVENT_COMPLETED', label: 'Completed', next: 'Review feedback and the final report.', to: '/admin/feedback' },
+]
+
+export default function Dashboard() {
+  const { event } = useAdmin()
+  const { data, loading, error } = useLoad(() => api<D>(`/reports/dashboard${event ? `?event_id=${event.id}` : ''}`), [event?.id, event?.status])
+
+  if (loading && !data) return <Spinner />
+  if (error) return <Alert tone="error">{error}</Alert>
+  if (!data) return null
+  if (!data.event)
+    return (
+      <>
+        <PageHeader title="Dashboard" />
+        <Empty>
+          No event yet. <Link className="font-medium text-navy-700 underline" to="/admin/event">Create the Secret Santa event</Link> to get started.
+          {data.employees_total === 0 && <> Then <Link className="font-medium text-navy-700 underline" to="/admin/employees">import the employee master</Link>.</>}
+        </Empty>
+      </>
+    )
+
+  const ev = data.event
+  const idx = STEPS.findIndex((s) => s.status === ev.status)
+  const step = STEPS[idx]
+  const maxDept = Math.max(1, ...data.departments.map((d) => d.eligible))
+
+  return (
+    <>
+      <PageHeader title="Dashboard" subtitle={`${ev.name} · Gift exchange ${fmtDate(ev.event_date)}`} />
+
+      <Card className="mb-6">
+        <ol className="flex flex-wrap gap-y-3">
+          {STEPS.map((s, i) => (
+            <li key={s.status} className="flex items-center">
+              <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${i < idx ? 'bg-green-600 text-white' : i === idx ? 'bg-navy-700 text-white' : 'bg-slate-200 text-slate-500'}`}>{i < idx ? '✓' : i + 1}</span>
+              <span className={`ml-2 mr-4 text-xs ${i === idx ? 'font-semibold text-navy-800' : 'text-slate-500'}`}>{s.label}</span>
+            </li>
+          ))}
+        </ol>
+        {step && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-navy-50 px-4 py-3 text-sm">
+            <span><strong>Next:</strong> {step.next}</span>
+            <Link to={step.to} className="font-medium text-navy-700 underline">Go</Link>
+          </div>
+        )}
+      </Card>
+
+      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4 xl:grid-cols-7">
+        <Stat label="Eligible" value={data.eligible} hint={`${data.employees_total} in master`} />
+        <Stat label="Invited" value={data.invited} />
+        <Stat label="Registered" value={data.registered} tone="green" hint={`${data.participation_rate}% participation`} />
+        <Stat label="Pending" value={data.pending} tone="orange" />
+        <Stat label="Withdrawn" value={data.withdrawn} />
+        <Stat label="Emails accepted" value={data.emails.accepted} tone="green" hint={`${data.emails.acceptance_rate}% of ${data.emails.submitted}`} />
+        <Stat label="Email failures" value={data.emails.failed} tone={data.emails.failed ? 'red' : 'navy'} hint={`${data.emails.pending} queued`} />
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Card title="Department participation">
+          {data.departments.length === 0 ? <Empty>No eligible employees.</Empty> : (
+            <div className="space-y-3">
+              {data.departments.map((d) => (
+                <div key={d.department}>
+                  <div className="mb-1 flex justify-between text-xs"><span className="font-medium">{d.department}</span><span className="text-slate-500">{d.registered} / {d.eligible}</span></div>
+                  <div className="h-2.5 rounded-full bg-slate-100" style={{ width: `${(d.eligible / maxDept) * 100}%` }}>
+                    <div className="h-2.5 rounded-full bg-green-600" style={{ width: `${d.eligible ? (d.registered / d.eligible) * 100 : 0}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+        <Card title="Assignments & email">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+            <dt className="text-slate-500">Approved participants</dt><dd className="font-medium">{data.approved_participants}</dd>
+            <dt className="text-slate-500">Assignment version</dt><dd className="font-medium">{data.assignments.version || '-'}</dd>
+            <dt className="text-slate-500">Mapping validation</dt>
+            <dd className="font-medium">{data.assignments.version ? (data.assignments.valid ? <span className="text-green-700">Valid ({data.assignments.count})</span> : <span className="text-red-600">Problems</span>) : '-'}</dd>
+            <dt className="text-slate-500">Released</dt><dd className="font-medium">{fmtDateTime(ev.released_at)}</dd>
+            <dt className="text-slate-500">Registration closes</dt><dd className="font-medium">{fmtDateTime(ev.registration_end)}</dd>
+            <dt className="text-slate-500">Feedback responses</dt><dd className="font-medium">{data.feedback.responses}{data.feedback.average_rating ? ` (avg ${data.feedback.average_rating}/5)` : ''}</dd>
+          </dl>
+          <p className="mt-4 text-xs text-slate-500">"Accepted" means the mail server accepted the message. It does not confirm inbox delivery.</p>
+        </Card>
+        {data.registration_trend.length > 0 && (
+          <Card title="Registrations per day" className="xl:col-span-2">
+            <div className="flex h-32 items-end gap-2">
+              {data.registration_trend.map((t) => {
+                const max = Math.max(...data.registration_trend.map((x) => x.count))
+                return (
+                  <div key={t.date} className="flex flex-1 flex-col items-center gap-1">
+                    <span className="text-xs text-slate-600">{t.count}</span>
+                    <div className="w-full max-w-12 rounded-t bg-navy-600" style={{ height: `${(t.count / max) * 90}px` }} />
+                    <span className="text-[10px] text-slate-500">{t.date.slice(5)}</span>
+                  </div>
+                )
+              })}
+            </div>
+          </Card>
+        )}
+      </div>
+    </>
+  )
+}
