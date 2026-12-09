@@ -43,8 +43,19 @@ SUBJECTS = {
     "gift_reminder": "Gift reminder: {event}",
     "final_reminder": "Final reminder: {event} gift exchange",
     "test": "Test email: {event}",
+    "registration_received": "Confirm your registration: {event}",
+    "celebration": "Today is the day: {event}",
+    "feedback_request": "How was {event}? Share your feedback",
+    "hr_summary": "[HR] {event}: {title}",
 }
-LINK_TEMPLATES = {"invitation": "invite", "registration_reminder": "invite", "login_link": "login"}
+# Templates that carry a personal sign-in link, and the token purpose (controls expiry).
+LINK_TEMPLATES = {
+    "invitation": "invite",
+    "registration_reminder": "invite",
+    "registration_received": "invite",
+    "feedback_request": "invite",
+    "login_link": "login",
+}
 RETRY_DELAYS = [timedelta(minutes=2), timedelta(minutes=10), timedelta(minutes=30)]
 STUCK_AFTER = timedelta(minutes=10)
 
@@ -130,6 +141,8 @@ def render_job(db: Session, job: EmailJob, settings: Settings) -> OutgoingEmail:
     ctx: dict = {**_event_context(event, settings), "reply_to": settings.email_reply_to}
     ctx["name"] = employee.name if employee else ""
     ctx["manage_url"] = f"{settings.public_base_url.rstrip('/')}/me"
+    ctx["portal_url"] = f"{settings.public_base_url.rstrip('/')}/admin"
+    ctx["require_verification"] = bool(event.require_email_verification) if event else False
     ctx.update(job.context or {})
 
     if job.template in LINK_TEMPLATES:
@@ -162,9 +175,14 @@ def render_job(db: Session, job: EmailJob, settings: Settings) -> OutgoingEmail:
             recipient_name=recipient.name,
             recipient_department=recipient.department or "",
             recipient_wishlist=(reg.wishlist if reg else "") or "",
+            recipient_gift_preference=(reg.gift_preference if reg else "") or "",
+            recipient_interests=(reg.interests if reg else "") or "",
+            recipient_avoid=(reg.avoid if reg else "") or "",
         )
 
-    subject = SUBJECTS[job.template].format(event=ctx["event_name"])
+    ctx.setdefault("title", "")
+    ctx.setdefault("lines", [])
+    subject = SUBJECTS[job.template].format(event=ctx["event_name"], title=ctx["title"])
     ctx["subject"] = subject
     html = _html_env.get_template(f"{job.template}.html").render(**ctx)
     text = _text_env.get_template(f"{job.template}.txt").render(**ctx)
@@ -183,8 +201,11 @@ def preview(db: Session, template: str, event: Event | None) -> dict:
            "manage_url": f"{settings.public_base_url.rstrip('/')}/me",
            "link": f"{settings.public_base_url.rstrip('/')}/join?token=SAMPLE", "link_expires": "(expiry date)",
            "link_minutes": settings.login_link_minutes, "recipient_name": "Sample Colleague",
-           "recipient_department": "Sample Department", "recipient_wishlist": "Books, plants, coffee"}
-    subject = SUBJECTS[template].format(event=ctx["event_name"])
+           "recipient_department": "Sample Department", "recipient_wishlist": "Books, plants, coffee",
+           "recipient_gift_preference": "Something for the desk", "recipient_interests": "Reading, cricket",
+           "recipient_avoid": "No chocolates (allergy)", "require_verification": True,
+           "portal_url": f"{settings.public_base_url.rstrip('/')}/admin", "title": "Registration closed", "lines": ["Registered: 42", "Eligible: 60"]}
+    subject = SUBJECTS[template].format(event=ctx["event_name"], title=ctx["title"])
     ctx["subject"] = subject
     return {
         "subject": subject,

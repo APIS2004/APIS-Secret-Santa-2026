@@ -24,6 +24,21 @@ export interface EventT {
   active_statuses: string
   allow_mutual_pairs: boolean
   avoid_same_department: boolean
+  allowed_email_domains: string
+  departments: string | null
+  require_email_verification: boolean
+  require_master_match: boolean
+  assignment_release_at: string | null
+  send_gift_reminder: boolean
+  gift_reminder_days: number
+  send_final_reminder: boolean
+  send_event_day_email: boolean
+  send_feedback_request: boolean
+  automation_enabled: boolean
+  automation_armed_at: string | null
+  automation_error: string | null
+  automation_plan: { key: string; label: string; at: string | null; at_ist: string; state: string; done_at: string | null; detail: string | null }[]
+  schedule_problems: string[]
   status: string
   assignment_version: number
   assignments_approved_at: string | null
@@ -59,6 +74,14 @@ export interface RegistrationRow {
   status: string
   approved: boolean
   has_wishlist: boolean
+  source: string
+  email_verified: boolean
+  email_verified_at: string | null
+  gift_preference: string | null
+  interests: string | null
+  avoid: string | null
+  wishlist: string | null
+  designation: string | null
   invited_at: string | null
   registered_at: string | null
   withdrawn_at: string | null
@@ -70,6 +93,7 @@ export interface ValidationReport {
   invited: number
   registered: number
   withdrawn: number
+  unverified: { registration_id: number; employee_code: string; name: string }[]
   ineligible_registrations: { registration_id: number; employee_code: string; name: string; reasons: string[] }[]
   duplicate_emails: string[]
   final_participants: number

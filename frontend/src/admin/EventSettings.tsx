@@ -4,6 +4,7 @@ import { Alert, Badge, Button, Card, Field, humanize, inputCls, PageHeader, stat
 import { useFlash } from '../hooks'
 import type { EventT } from '../types'
 import { useAdmin } from './AdminContext'
+import { Automation, ShareLink } from './Automation'
 
 const LOCKED_AFTER = ['PARTICIPANTS_APPROVED', 'ASSIGNMENTS_GENERATED', 'ASSIGNMENTS_RELEASED', 'EVENT_COMPLETED', 'ARCHIVED']
 
@@ -20,6 +21,9 @@ const blank = {
   name: 'APIS Secret Santa 2026', event_date: '2026-12-25', registration_start: '', registration_end: '', assignment_date: '2026-12-17',
   gift_budget: '', venue: '', instructions: '', eligible_locations: 'Head Office', active_statuses: 'Active',
   allow_mutual_pairs: false, avoid_same_department: false,
+  allowed_email_domains: 'apisindia.com', departments: '', require_email_verification: true, require_master_match: false,
+  assignment_release_at: '', send_gift_reminder: true, gift_reminder_days: 3, send_final_reminder: true,
+  send_event_day_email: true, send_feedback_request: true,
 }
 type Form = typeof blank
 
@@ -29,6 +33,10 @@ function toForm(e: EventT): Form {
     registration_end: toLocalInput(e.registration_end), assignment_date: e.assignment_date ?? '', gift_budget: e.gift_budget ?? '',
     venue: e.venue ?? '', instructions: e.instructions ?? '', eligible_locations: e.eligible_locations, active_statuses: e.active_statuses,
     allow_mutual_pairs: e.allow_mutual_pairs, avoid_same_department: e.avoid_same_department,
+    allowed_email_domains: e.allowed_email_domains, departments: e.departments ?? '', require_email_verification: e.require_email_verification,
+    require_master_match: e.require_master_match, assignment_release_at: toLocalInput(e.assignment_release_at),
+    send_gift_reminder: e.send_gift_reminder, gift_reminder_days: e.gift_reminder_days, send_final_reminder: e.send_final_reminder,
+    send_event_day_email: e.send_event_day_email, send_feedback_request: e.send_feedback_request,
   }
 }
 
@@ -56,9 +64,12 @@ export default function EventSettings() {
       assignment_date: form.assignment_date || null,
       registration_start: fromLocalInput(form.registration_start),
       registration_end: fromLocalInput(form.registration_end),
+      assignment_release_at: fromLocalInput(form.assignment_release_at),
+      gift_reminder_days: Number(form.gift_reminder_days) || 3,
     }
     if (locked) {
-      for (const k of ['eligible_locations', 'active_statuses', 'allow_mutual_pairs', 'avoid_same_department', 'registration_start', 'registration_end']) delete payload[k]
+      for (const k of ['eligible_locations', 'active_statuses', 'allow_mutual_pairs', 'avoid_same_department', 'registration_start', 'registration_end',
+        'require_email_verification', 'require_master_match', 'allowed_email_domains']) delete payload[k]
     }
     try {
       if (creating || !event) {
@@ -107,6 +118,9 @@ export default function EventSettings() {
         </Card>
       )}
 
+      {!creating && event && <ShareLink />}
+      {!creating && event && <Automation onChanged={refreshEvents} flashOk={flash.ok} />}
+
       <form onSubmit={save}>
         <Card title="Event details" actions={can.write && <Button type="submit" busy={busy}>{creating ? 'Create event' : 'Save changes'}</Button>}>
           <fieldset disabled={ro} className="grid gap-5 md:grid-cols-2">
@@ -114,7 +128,9 @@ export default function EventSettings() {
             <Field label="Gift exchange date"><input className={inputCls} type="date" value={form.event_date} onChange={(e) => set('event_date', e.target.value)} /></Field>
             <Field label="Registration opens (IST)"><input className={inputCls} type="datetime-local" disabled={locked} value={form.registration_start} onChange={(e) => set('registration_start', e.target.value)} /></Field>
             <Field label="Registration closes (IST)" hint="Registration is refused after this time even if still marked open."><input className={inputCls} type="datetime-local" disabled={locked} value={form.registration_end} onChange={(e) => set('registration_end', e.target.value)} /></Field>
-            <Field label="Assignment date"><input className={inputCls} type="date" value={form.assignment_date} onChange={(e) => set('assignment_date', e.target.value)} /></Field>
+            <Field label="Assignments emailed at (IST)" hint="With automation armed, assignments are generated, checked and emailed at this time.">
+              <input className={inputCls} type="datetime-local" value={form.assignment_release_at} onChange={(e) => set('assignment_release_at', e.target.value)} />
+            </Field>
             <Field label="Gift budget" hint="Shown in emails, e.g. Rs 300 to Rs 500 (pending HR approval)."><input className={inputCls} value={form.gift_budget} onChange={(e) => set('gift_budget', e.target.value)} /></Field>
             <Field label="Venue"><input className={inputCls} value={form.venue} onChange={(e) => set('venue', e.target.value)} /></Field>
             <div />
@@ -140,6 +156,33 @@ export default function EventSettings() {
               <input type="checkbox" className="mt-1" checked={form.avoid_same_department} onChange={(e) => set('avoid_same_department', e.target.checked)} />
               <span><span className="font-medium">Avoid same-department pairs</span><br /><span className="text-slate-500">Pending HR decision. Allocation fails if one department is more than half of participants.</span></span>
             </label>
+          </fieldset>
+        </Card>
+        <Card title="Registration form" className="mt-6">
+          <fieldset disabled={ro || locked} className="grid gap-5 md:grid-cols-2">
+            <Field label="Allowed email domains" hint="Comma-separated. Only these addresses can register, e.g. apisindia.com.">
+              <input className={inputCls} value={form.allowed_email_domains} onChange={(e) => set('allowed_email_domains', e.target.value)} />
+            </Field>
+            <Field label="Department choices" hint="Comma-separated list shown as a dropdown. Leave empty for free text.">
+              <input className={inputCls} value={form.departments} onChange={(e) => set('departments', e.target.value)} />
+            </Field>
+            <label className="flex items-start gap-3 text-sm">
+              <input type="checkbox" className="mt-1" checked={form.require_email_verification} onChange={(e) => set('require_email_verification', e.target.checked)} />
+              <span><span className="font-medium">Require email confirmation</span><br /><span className="text-slate-500">Recommended. Only people who click the emailed link enter the draw, so nobody can sign up a colleague.</span></span>
+            </label>
+            <label className="flex items-start gap-3 text-sm">
+              <input type="checkbox" className="mt-1" checked={form.require_master_match} onChange={(e) => set('require_master_match', e.target.checked)} />
+              <span><span className="font-medium">Only employees in the imported HR master</span><br /><span className="text-slate-500">Turn on after importing the employee master to reject unknown employee IDs.</span></span>
+            </label>
+          </fieldset>
+        </Card>
+        <Card title="Automatic emails" className="mt-6">
+          <fieldset disabled={ro} className="grid gap-4 text-sm md:grid-cols-2">
+            <label className="flex items-center gap-3"><input type="checkbox" checked={form.send_gift_reminder} onChange={(e) => set('send_gift_reminder', e.target.checked)} />
+              Gift reminder <input className={`${inputCls} w-16`} type="number" min={1} max={14} value={form.gift_reminder_days} onChange={(e) => set('gift_reminder_days', Number(e.target.value))} /> days before, 10:00 IST</label>
+            <label className="flex items-center gap-3"><input type="checkbox" checked={form.send_final_reminder} onChange={(e) => set('send_final_reminder', e.target.checked)} /> Final reminder the day before, 10:00 IST</label>
+            <label className="flex items-center gap-3"><input type="checkbox" checked={form.send_event_day_email} onChange={(e) => set('send_event_day_email', e.target.checked)} /> Event-day email, 09:00 IST</label>
+            <label className="flex items-center gap-3"><input type="checkbox" checked={form.send_feedback_request} onChange={(e) => set('send_feedback_request', e.target.checked)} /> Feedback request and final HR report, 17:00 IST</label>
           </fieldset>
         </Card>
       </form>

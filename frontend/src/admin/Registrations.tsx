@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api, download, fmtDateTime } from '../api'
-import { Alert, Badge, Button, Card, Empty, humanize, inputCls, PageHeader, Spinner, statusTone, Table, td, useConfirm } from '../components/ui'
-import { useFlash, useLoad } from '../hooks'
+import { Alert, Badge, Button, Card, Empty, humanize, inputCls, Modal, PageHeader, Spinner, statusTone, Table, td, useConfirm } from '../components/ui'
+import { useFlash, useLoad, usePoll } from '../hooks'
 import type { RegistrationRow } from '../types'
 import { useAdmin } from './AdminContext'
 
@@ -17,6 +17,8 @@ export default function Registrations() {
   )
   const flash = useFlash()
   const { ask, dialog } = useConfirm()
+  const [detail, setDetail] = useState<RegistrationRow | null>(null)
+  usePoll(reload, 10000, !!event && ['REGISTRATION_OPEN', 'APPROVED', 'REGISTRATION_CLOSED'].includes(event.status))
 
   if (!event) return <Empty>Create an event first.</Empty>
   const editable = can.write && EDITABLE.includes(event.status)
@@ -41,7 +43,7 @@ export default function Registrations() {
     <>
       <PageHeader
         title="Registrations"
-        subtitle="Employees who were invited, registered, withdrew or were marked ineligible."
+        subtitle={<span className="inline-flex items-center gap-2">{event.status === 'REGISTRATION_OPEN' && <span className="inline-flex items-center gap-1 text-green-700"><span className="h-2 w-2 animate-pulse rounded-full bg-green-600" />Live</span>} Updates every 10 seconds while registration is running.</span>}
         actions={can.write && <Button variant="secondary" onClick={() => download(`/events/${event.id}/registrations/export`).catch(flash.fail)}>Export</Button>}
       />
       {flash.msg && <div className="mb-4"><Alert tone={flash.msg.tone}>{flash.msg.text}</Alert></div>}
@@ -57,7 +59,7 @@ export default function Registrations() {
           </div>
         </div>
         {loading && !data ? <Spinner /> : (
-          <Table head={['Code', 'Name', 'Department', 'Status', 'Wishlist', 'Invited', 'Registered', 'Actions']} empty={items.length === 0}>
+          <Table head={['Code', 'Name', 'Department', 'Status', 'Email confirmed', 'Preferences', 'Registered', 'Actions']} empty={items.length === 0}>
             {items.map((r) => (
               <tr key={r.id} className="hover:bg-slate-50">
                 <td className={td}>{r.employee_code}</td>
@@ -68,8 +70,8 @@ export default function Registrations() {
                   {r.approved && <span className="ml-1"><Badge tone="purple">Approved</Badge></span>}
                   {r.ineligible_reasons.length > 0 && <div className="text-xs text-red-600">{r.ineligible_reasons.join(', ')}</div>}
                 </td>
-                <td className={td}>{r.has_wishlist ? 'Yes' : '-'}</td>
-                <td className={td}>{fmtDateTime(r.invited_at)}</td>
+                <td className={td}>{r.email_verified ? <Badge tone="green">Confirmed</Badge> : r.status === 'registered' ? <Badge tone="orange">Waiting</Badge> : '-'}</td>
+                <td className={td}>{r.has_wishlist ? <button className="text-xs font-medium text-navy-700 underline" onClick={() => setDetail(r)}>View</button> : '-'}</td>
                 <td className={td}>{fmtDateTime(r.registered_at)}</td>
                 <td className={`${td} space-x-2 text-xs`}>
                   {editable && r.status !== 'registered' && r.ineligible_reasons.length === 0 && <button className="font-medium text-green-700 underline" onClick={() => act(r, 'register', 'Register')}>Register</button>}
@@ -82,6 +84,18 @@ export default function Registrations() {
           </Table>
         )}
       </Card>
+      <Modal open={!!detail} title={detail ? `${detail.name} (${detail.employee_code})` : ''} onClose={() => setDetail(null)}>
+        {detail && (
+          <dl className="space-y-3 text-sm">
+            <div><dt className="text-slate-500">Department</dt><dd>{detail.department}{detail.designation ? ` · ${detail.designation}` : ''}</dd></div>
+            <div><dt className="text-slate-500">Would like</dt><dd className="whitespace-pre-line">{detail.gift_preference || '-'}</dd></div>
+            <div><dt className="text-slate-500">Interests</dt><dd className="whitespace-pre-line">{detail.interests || '-'}</dd></div>
+            <div><dt className="text-slate-500">Please avoid</dt><dd className="whitespace-pre-line">{detail.avoid || '-'}</dd></div>
+            <div><dt className="text-slate-500">Wishlist</dt><dd className="whitespace-pre-line">{detail.wishlist || '-'}</dd></div>
+            <div><dt className="text-slate-500">Signed up via</dt><dd>{detail.source === 'self' ? 'Registration link' : humanize(detail.source)} · {fmtDateTime(detail.registered_at)}</dd></div>
+          </dl>
+        )}
+      </Modal>
       {dialog}
     </>
   )

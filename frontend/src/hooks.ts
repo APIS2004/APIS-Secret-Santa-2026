@@ -36,3 +36,14 @@ export function useFlash() {
     fail: (e: unknown) => setMsg({ tone: 'error', text: e instanceof Error ? e.message : String(e) }),
   }
 }
+
+/** Re-run `fn` every `ms` while the tab is visible ("live" views). */
+export function usePoll(fn: () => unknown, ms: number, enabled = true) {
+  useEffect(() => {
+    if (!enabled) return
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') fn()
+    }, ms)
+    return () => clearInterval(t)
+  }, [fn, ms, enabled])
+}

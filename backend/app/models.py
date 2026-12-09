@@ -12,6 +12,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy import false, true, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -77,6 +78,8 @@ class Employee(Base):
     location: Mapped[str | None] = mapped_column(String(120))
     reporting_manager: Mapped[str | None] = mapped_column(String(200))
     employment_status: Mapped[str | None] = mapped_column(String(40))
+    # master = HR employee master import, self = created from the public registration form
+    source: Mapped[str] = mapped_column(String(16), default="master", server_default="master")
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)
 
@@ -134,6 +137,23 @@ class Event(Base):
     active_statuses: Mapped[str] = mapped_column(String(200), default="Active")
     allow_mutual_pairs: Mapped[bool] = mapped_column(Boolean, default=False)
     avoid_same_department: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Public self-registration
+    allowed_email_domains: Mapped[str] = mapped_column(String(300), default="apisindia.com", server_default="apisindia.com")
+    departments: Mapped[str | None] = mapped_column(Text)  # comma-separated choices for the form
+    require_email_verification: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    require_master_match: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Automation: when armed, the system runs each step at its configured time
+    assignment_release_at: Mapped[datetime | None] = mapped_column(TS)
+    send_gift_reminder: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    gift_reminder_days: Mapped[int] = mapped_column(Integer, default=3, server_default=text("3"))
+    send_final_reminder: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    send_event_day_email: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    send_feedback_request: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    automation_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    automation_armed_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id"))
+    automation_armed_at: Mapped[datetime | None] = mapped_column(TS)
+    automation_done: Mapped[dict | None] = mapped_column(JSON)  # step -> ISO timestamp / outcome
+    automation_error: Mapped[str | None] = mapped_column(String(1000))
     status: Mapped[str] = mapped_column(String(32), default=EventStatus.DRAFT)
     assignment_version: Mapped[int] = mapped_column(Integer, default=0)
     assignments_approved_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id"))
@@ -153,8 +173,12 @@ class Registration(Base):
     employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id", ondelete="CASCADE"), index=True)
     status: Mapped[str] = mapped_column(String(16), default=RegStatus.INVITED)
     approved: Mapped[bool] = mapped_column(Boolean, default=False)
-    gift_preference: Mapped[str | None] = mapped_column(String(500))
+    gift_preference: Mapped[str | None] = mapped_column(String(500))  # preferred gift type
+    interests: Mapped[str | None] = mapped_column(Text)  # hobbies, likes
+    avoid: Mapped[str | None] = mapped_column(Text)  # dislikes, allergies
     wishlist: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(String(16), default="invite", server_default="invite")  # self | invite | hr
+    email_verified_at: Mapped[datetime | None] = mapped_column(TS)
     invited_at: Mapped[datetime | None] = mapped_column(TS)
     registered_at: Mapped[datetime | None] = mapped_column(TS)
     withdrawn_at: Mapped[datetime | None] = mapped_column(TS)

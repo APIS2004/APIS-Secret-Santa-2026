@@ -1,14 +1,14 @@
 import { Link } from 'react-router'
 import { api, fmtDate, fmtDateTime } from '../api'
 import { Alert, Card, Empty, PageHeader, Spinner, Stat } from '../components/ui'
-import { useLoad } from '../hooks'
+import { useLoad, usePoll } from '../hooks'
 import type { Dashboard as D } from '../types'
 import { useAdmin } from './AdminContext'
 
 const STEPS: { status: string; label: string; next: string; to: string }[] = [
   { status: 'DRAFT', label: 'Draft', next: 'Review event settings and approve the event.', to: '/admin/event' },
-  { status: 'APPROVED', label: 'Approved', next: 'Open registration, then send invitations.', to: '/admin/event' },
-  { status: 'REGISTRATION_OPEN', label: 'Registration open', next: 'Send invitations and reminders; close registration at the deadline.', to: '/admin/emails' },
+  { status: 'APPROVED', label: 'Approved', next: 'Set the dates and arm automation, then share the registration link.', to: '/admin/event' },
+  { status: 'REGISTRATION_OPEN', label: 'Registration open', next: 'Share the registration link and watch sign-ups live.', to: '/admin/registrations' },
   { status: 'REGISTRATION_CLOSED', label: 'Registration closed', next: 'Validate and approve the participant list.', to: '/admin/participants' },
   { status: 'PARTICIPANTS_APPROVED', label: 'Participants approved', next: 'Generate assignments.', to: '/admin/assignments' },
   { status: 'ASSIGNMENTS_GENERATED', label: 'Assignments generated', next: 'Review validation, approve, then release.', to: '/admin/assignments' },
@@ -18,7 +18,8 @@ const STEPS: { status: string; label: string; next: string; to: string }[] = [
 
 export default function Dashboard() {
   const { event } = useAdmin()
-  const { data, loading, error } = useLoad(() => api<D>(`/reports/dashboard${event ? `?event_id=${event.id}` : ''}`), [event?.id, event?.status])
+  const { data, loading, error, reload } = useLoad(() => api<D>(`/reports/dashboard${event ? `?event_id=${event.id}` : ''}`), [event?.id, event?.status])
+  usePoll(reload, 15000)
 
   if (loading && !data) return <Spinner />
   if (error) return <Alert tone="error">{error}</Alert>

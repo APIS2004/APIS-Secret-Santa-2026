@@ -54,6 +54,11 @@ export default function Participants() {
         ) : (
           <Alert tone="error"><ul className="list-disc pl-5">{data.blocking.map((b) => <li key={b}>{b}</li>)}</ul></Alert>
         )}
+        {data.unverified.length > 0 && (
+          <div className="mt-4">
+            <Alert tone="warning">{data.unverified.length} registered employee(s) have not confirmed their email and are excluded: {data.unverified.map((u) => u.name).join(', ')}.</Alert>
+          </div>
+        )}
         {data.ineligible_registrations.length > 0 && (
           <div className="mt-4">
             <div className="mb-2 flex items-center justify-between">

@@ -34,7 +34,15 @@ def reg_out(r: Registration, event) -> dict:
         "location": e.location,
         "status": r.status,
         "approved": r.approved,
-        "has_wishlist": bool(r.wishlist or r.gift_preference),
+        "has_wishlist": bool(r.wishlist or r.gift_preference or r.interests),
+        "source": r.source,
+        "email_verified": r.email_verified_at is not None,
+        "email_verified_at": r.email_verified_at,
+        "gift_preference": r.gift_preference,
+        "interests": r.interests,
+        "avoid": r.avoid,
+        "wishlist": r.wishlist,
+        "designation": e.designation,
         "invited_at": r.invited_at,
         "registered_at": r.registered_at,
         "withdrawn_at": r.withdrawn_at,
@@ -60,9 +68,11 @@ def export_registrations(event_id: int, ctx: AdminContext = Depends(hr_admin), d
     rows = [reg_out(r, event) for r in db.scalars(select(Registration).where(Registration.event_id == event.id))]
     audit(db, "registrations.exported", entity="event", entity_id=event.id, **ctx.audit_kwargs)
     db.commit()
-    header = ["Employee Code", "Name", "Email", "Department", "Status", "Approved", "Invited", "Registered", "Withdrawn"]
-    data = [[r["employee_code"], r["name"], r["email"], r["department"], r["status"], "Yes" if r["approved"] else "No",
-             str(r["invited_at"] or ""), str(r["registered_at"] or ""), str(r["withdrawn_at"] or "")] for r in rows]
+    header = ["Employee Code", "Name", "Email", "Department", "Status", "Email confirmed", "Approved", "Source",
+              "Would like", "Interests", "Avoid", "Wishlist", "Registered", "Withdrawn"]
+    data = [[r["employee_code"], r["name"], r["email"], r["department"], r["status"], "Yes" if r["email_verified"] else "No",
+             "Yes" if r["approved"] else "No", r["source"], r["gift_preference"], r["interests"], r["avoid"], r["wishlist"],
+             str(r["registered_at"] or ""), str(r["withdrawn_at"] or "")] for r in rows]
     return xlsx_response("registrations.xlsx", "Registrations", header, data)
 
 
@@ -105,6 +115,8 @@ def hr_registration_action(event_id: int, employee_id: int, body: RegAction, ctx
         if reasons := ineligibility_reasons(emp, event):
             raise HTTPException(409, "Employee is not eligible: " + ", ".join(reasons))
         reg.status, reg.registered_at, reg.withdrawn_at = RegStatus.REGISTERED, utcnow(), None
+        reg.email_verified_at = reg.email_verified_at or utcnow()  # HR vouches for the address
+        reg.source = reg.source if reg.source == "self" else "hr"
     elif body.action == "withdraw":
         reg.status, reg.withdrawn_at, reg.approved = RegStatus.WITHDRAWN, utcnow(), False
     elif body.action == "mark_ineligible":

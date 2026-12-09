@@ -10,8 +10,7 @@ from app.database import get_db
 from app.deps import AdminContext, any_admin, hr_admin, super_admin
 from app.models import AuditLog, EmailJob, EmailStatus, Employee, Feedback, Registration, RegStatus
 from app.services.eligibility import is_eligible
-from app.services.email.service import process_email_queue
-from app.services.event_flow import assignment_validation, run_due_campaigns
+from app.services.event_flow import assignment_validation
 
 router = APIRouter(tags=["reports"])
 
@@ -119,6 +118,6 @@ def tick(request: Request, db: Session = Depends(get_db)):
     sent = request.headers.get("x-cron-secret", "")
     if not secret or not sent or not tokens_equal(sent, secret):
         raise HTTPException(403, "Forbidden.")
-    campaigns = run_due_campaigns(db)
-    emails = process_email_queue(db)
-    return {"campaigns": campaigns, "emails": emails}
+    from app.worker import run_once
+
+    return run_once()

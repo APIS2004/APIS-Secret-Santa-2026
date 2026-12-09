@@ -11,6 +11,7 @@ import { Account, Audit, Feedback, Users } from './admin/Misc'
 import Participants from './admin/Participants'
 import Registrations from './admin/Registrations'
 import { Home, Join, MyPage } from './employee/EmployeePages'
+import Register from './employee/Register'
 
 function AdminApp() {
   return (
@@ -40,6 +41,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/register" element={<Register />} />
       <Route path="/join" element={<Join />} />
       <Route path="/me" element={<MyPage />} />
       <Route path="/admin/*" element={<AdminApp />} />

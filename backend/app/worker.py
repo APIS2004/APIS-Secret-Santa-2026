@@ -9,6 +9,7 @@ import threading
 
 from app.core.config import get_settings
 from app.database import SessionLocal
+from app.services.automation import run_due_automation
 from app.services.email.service import process_email_queue
 from app.services.event_flow import run_due_campaigns
 
@@ -17,10 +18,12 @@ log = logging.getLogger("santa.worker")
 
 def run_once() -> dict:
     with SessionLocal() as db:
+        automation = run_due_automation(db)
+    with SessionLocal() as db:
         campaigns = run_due_campaigns(db)
     with SessionLocal() as db:
         emails = process_email_queue(db)
-    return {"campaigns": campaigns, "emails": emails}
+    return {"automation": automation, "campaigns": campaigns, "emails": emails}
 
 
 class Worker:
@@ -42,8 +45,9 @@ class Worker:
         while not self._stop.is_set():
             try:
                 result = run_once()
-                if result["emails"]["processed"] or result["campaigns"]:
-                    log.info("worker tick: %s", {"campaigns": len(result["campaigns"]), "emails": result["emails"]})
+                if result["emails"]["processed"] or result["campaigns"] or result["automation"]:
+                    log.info("worker tick: %s", {"automation": result["automation"], "campaigns": len(result["campaigns"]),
+                                                 "emails": result["emails"]})
             except Exception:
                 log.exception("worker tick failed")
             self._stop.wait(interval)

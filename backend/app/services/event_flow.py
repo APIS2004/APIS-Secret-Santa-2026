@@ -51,7 +51,8 @@ TRANSITIONS: dict[str, tuple[tuple[str, ...], str]] = {
 
 EDITABLE_STATES = (S.DRAFT, S.APPROVED, S.REGISTRATION_OPEN, S.REGISTRATION_CLOSED)
 # Fields that would change who is eligible or how allocation works: locked once participants are approved.
-ALLOCATION_FIELDS = {"eligible_locations", "active_statuses", "allow_mutual_pairs", "avoid_same_department"}
+ALLOCATION_FIELDS = {"eligible_locations", "active_statuses", "allow_mutual_pairs", "avoid_same_department",
+                     "require_email_verification", "require_master_match", "allowed_email_domains"}
 
 
 def check_transition(event: Event, action: str) -> str:
@@ -131,8 +132,8 @@ def send_campaign(db: Session, event: Event, campaign: str, run_key: str) -> dic
                 continue
             queued += enqueue(db, key=f"registration_reminder:{event.id}:{emp.id}:{run_key}", template="registration_reminder",
                               to_email=emp.email, event_id=event.id, employee_id=emp.id)
-    elif campaign in ("gift_reminder", "final_reminder"):
-        if event.status != S.ASSIGNMENTS_RELEASED:
+    elif campaign in ("gift_reminder", "final_reminder", "celebration", "feedback_request"):
+        if event.status not in (S.ASSIGNMENTS_RELEASED, S.EVENT_COMPLETED):
             raise FlowError("Reminders go out only after assignments are released.")
         for reg in db.scalars(_participants_query(event)):
             emp = reg.employee
@@ -155,6 +156,8 @@ CAMPAIGNS = {
     "close_registration": "Close registration",
     "gift_reminder": "Gift preparation reminder to participants",
     "final_reminder": "Final reminder to participants",
+    "celebration": "Event-day email to participants",
+    "feedback_request": "Feedback request to participants",
 }
 
 
@@ -188,6 +191,7 @@ class ValidationReport:
     invited: int = 0
     registered: int = 0
     withdrawn: int = 0
+    unverified: list[dict] = field(default_factory=list)
     ineligible_registrations: list[dict] = field(default_factory=list)
     duplicate_emails: list[str] = field(default_factory=list)
     final_participants: int = 0
@@ -211,6 +215,9 @@ def validate_participants(db: Session, event: Event) -> ValidationReport:
     valid = []
     seen_emails: dict[str, int] = {}
     for g in registered:
+        if not counts_as_participant(event, g):
+            r.unverified.append({"registration_id": g.id, "employee_code": g.employee.employee_code, "name": g.employee.name})
+            continue
         reasons = ineligibility_reasons(g.employee, event)
         if reasons:
             r.ineligible_registrations.append(
@@ -231,6 +238,13 @@ def validate_participants(db: Session, event: Event) -> ValidationReport:
     return r
 
 
+def counts_as_participant(event: Event, reg: Registration) -> bool:
+    """Registered, and (when required) the email address has been confirmed."""
+    if reg.status != RegStatus.REGISTERED:
+        return False
+    return reg.email_verified_at is not None or not event.require_email_verification
+
+
 def mark_ineligible_registrations(db: Session, event: Event) -> int:
     count = 0
     for g in db.scalars(select(Registration).where(Registration.event_id == event.id, Registration.status == RegStatus.REGISTERED)):
@@ -238,6 +252,7 @@ def mark_ineligible_registrations(db: Session, event: Event) -> int:
             g.status = RegStatus.INELIGIBLE
             g.approved = False
             count += 1
+    db.flush()
     return count
 
 
@@ -247,9 +262,10 @@ def approve_participants(db: Session, event: Event) -> ValidationReport:
     if not report.ok:
         raise FlowError(" ".join(report.blocking))
     for g in db.scalars(select(Registration).where(Registration.event_id == event.id)):
-        g.approved = g.status == RegStatus.REGISTERED
+        g.approved = counts_as_participant(event, g) and not ineligibility_reasons(g.employee, event)
     event.status = target
     event.participants_approved_at = utcnow()
+    db.flush()  # sessions do not autoflush; later queries in this transaction must see the flags
     return report
 
 

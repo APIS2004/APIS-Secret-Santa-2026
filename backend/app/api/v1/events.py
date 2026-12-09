@@ -1,7 +1,7 @@
 from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,6 +10,7 @@ from app.database import get_db
 from app.deps import AdminContext, any_admin, hr_admin
 from app.models import Event, EventStatus
 from app.services.audit import audit
+from app.services.automation import arm, disarm, plan_view, validate_schedule
 from app.services.event_flow import ALLOCATION_FIELDS, EDITABLE_STATES, TRANSITIONS, FlowError, check_transition
 
 router = APIRouter(tags=["events"])
@@ -30,6 +31,21 @@ def event_out(e: Event) -> dict:
         "active_statuses": e.active_statuses,
         "allow_mutual_pairs": e.allow_mutual_pairs,
         "avoid_same_department": e.avoid_same_department,
+        "allowed_email_domains": e.allowed_email_domains,
+        "departments": e.departments,
+        "require_email_verification": e.require_email_verification,
+        "require_master_match": e.require_master_match,
+        "assignment_release_at": e.assignment_release_at,
+        "send_gift_reminder": e.send_gift_reminder,
+        "gift_reminder_days": e.gift_reminder_days,
+        "send_final_reminder": e.send_final_reminder,
+        "send_event_day_email": e.send_event_day_email,
+        "send_feedback_request": e.send_feedback_request,
+        "automation_enabled": e.automation_enabled,
+        "automation_armed_at": e.automation_armed_at,
+        "automation_error": e.automation_error,
+        "automation_plan": plan_view(e),
+        "schedule_problems": validate_schedule(e),
         "status": e.status,
         "assignment_version": e.assignment_version,
         "assignments_approved_at": e.assignments_approved_at,
@@ -54,6 +70,16 @@ class EventIn(BaseModel):
     active_statuses: str | None = None
     allow_mutual_pairs: bool | None = None
     avoid_same_department: bool | None = None
+    allowed_email_domains: str | None = None
+    departments: str | None = None
+    require_email_verification: bool | None = None
+    require_master_match: bool | None = None
+    assignment_release_at: datetime | None = None
+    send_gift_reminder: bool | None = None
+    gift_reminder_days: int | None = Field(None, ge=1, le=14)
+    send_final_reminder: bool | None = None
+    send_event_day_email: bool | None = None
+    send_feedback_request: bool | None = None
 
 
 @router.get("/events")
@@ -98,6 +124,9 @@ def update_event(event_id: int, body: EventIn, ctx: AdminContext = Depends(hr_ad
         if getattr(e, k) != v:
             setattr(e, k, v)
             changed[k] = str(v)
+    if e.automation_enabled and (problems := validate_schedule(e)):
+        db.rollback()
+        raise HTTPException(409, "Automation is armed and this schedule is invalid: " + " ".join(problems))
     audit(db, "event.updated", entity="event", entity_id=e.id, details=changed, **ctx.audit_kwargs)
     db.commit()
     return event_out(e)
@@ -120,6 +149,29 @@ def event_action(event_id: int, action: str, ctx: AdminContext = Depends(hr_admi
     before = e.status
     e.status = target
     audit(db, f"event.{action}", entity="event", entity_id=e.id, details={"from": before, "to": target}, **ctx.audit_kwargs)
+    db.commit()
+    return event_out(e)
+
+
+@router.post("/events/{event_id}/automation/arm")
+def arm_automation(event_id: int, ctx: AdminContext = Depends(hr_admin), db: Session = Depends(get_db)):
+    e = get_event(db, event_id, lock=True)
+    try:
+        arm(db, e, ctx.user.id)
+    except FlowError as err:
+        raise HTTPException(409, str(err)) from err
+    audit(db, "automation.armed", entity="event", entity_id=e.id,
+          details={"plan": [{"step": p["key"], "at": p["at_ist"], "state": p["state"]} for p in plan_view(e)]},
+          **ctx.audit_kwargs)
+    db.commit()
+    return event_out(e)
+
+
+@router.post("/events/{event_id}/automation/disarm")
+def disarm_automation(event_id: int, ctx: AdminContext = Depends(hr_admin), db: Session = Depends(get_db)):
+    e = get_event(db, event_id, lock=True)
+    disarm(e)
+    audit(db, "automation.disarmed", entity="event", entity_id=e.id, **ctx.audit_kwargs)
     db.commit()
     return event_out(e)
 

@@ -38,17 +38,22 @@ class ExchangeIn(BaseModel):
 @router.post("/session")
 def exchange_token(body: ExchangeIn, request: Request, response: Response, db: Session = Depends(get_db)):
     """Swap a single-use invitation / sign-in link token for an employee session."""
-    limit(request, "portal_token", 20, 300)
+    limit(request, "portal_token", 120, 300)
     tok = db.scalar(select(AccessToken).where(AccessToken.token_hash == hash_token(body.token)).with_for_update())
     if tok is None or tok.used_at is not None or as_utc(tok.expires_at) < utcnow():
         raise HTTPException(400, "This link is invalid, expired or already used. Request a new link below.")
     tok.used_at = utcnow()
+    # Opening a link sent to the address proves the employee owns it.
+    reg = db.scalar(select(Registration).where(Registration.event_id == tok.event_id, Registration.employee_id == tok.employee_id))
+    verified_now = bool(reg and reg.email_verified_at is None and reg.status == RegStatus.REGISTERED)
+    if reg and reg.email_verified_at is None:
+        reg.email_verified_at = utcnow()
     sess = create_session(db, response, request, kind="employee", employee_id=tok.employee_id, event_id=tok.event_id)
     emp = db.get(Employee, tok.employee_id)
     audit(db, "portal.signed_in", actor_type="employee", actor_id=emp.id, actor_label=emp.email, ip=client_ip(request),
           details={"purpose": tok.purpose})
     db.commit()
-    return {"ok": True, "csrf_token": sess.csrf_token}
+    return {"ok": True, "csrf_token": sess.csrf_token, "verified_now": verified_now}
 
 
 class LinkRequestIn(BaseModel):
@@ -58,7 +63,7 @@ class LinkRequestIn(BaseModel):
 @router.post("/request-link")
 def request_link(body: LinkRequestIn, request: Request, db: Session = Depends(get_db)):
     """Email a fresh sign-in link. Response never reveals whether the email exists."""
-    limit(request, "portal_link", 5, 900)
+    limit(request, "portal_link", 60, 900)
     email = body.email.lower()
     event = db.scalar(select(Event).where(Event.status.in_((
         EventStatus.REGISTRATION_OPEN, EventStatus.REGISTRATION_CLOSED, EventStatus.PARTICIPANTS_APPROVED,
@@ -97,7 +102,9 @@ def _me(db: Session, ctx: EmployeeContext) -> dict:
             rreg = db.scalar(select(Registration).where(Registration.event_id == event.id, Registration.employee_id == r.id))
             assignment = {"recipient_name": r.name, "recipient_department": r.department,
                           "recipient_wishlist": rreg.wishlist if rreg else None,
-                          "recipient_gift_preference": rreg.gift_preference if rreg else None}
+                          "recipient_gift_preference": rreg.gift_preference if rreg else None,
+                          "recipient_interests": rreg.interests if rreg else None,
+                          "recipient_avoid": rreg.avoid if rreg else None}
     fb = db.scalar(select(Feedback.id).where(Feedback.event_id == event.id, Feedback.employee_id == emp.id))
     return {
         "employee": {"name": emp.name, "email": emp.email, "department": emp.department, "employee_code": emp.employee_code},
@@ -108,7 +115,9 @@ def _me(db: Session, ctx: EmployeeContext) -> dict:
         "eligible": is_eligible(emp, event),
         "registration_open": registration_is_open(event),
         "registration": None if reg is None else {"status": reg.status, "wishlist": reg.wishlist,
-                                                  "gift_preference": reg.gift_preference, "registered_at": reg.registered_at},
+                                                  "gift_preference": reg.gift_preference, "interests": reg.interests,
+                                                  "avoid": reg.avoid, "registered_at": reg.registered_at,
+                                                  "email_verified": reg.email_verified_at is not None},
         "assignment": assignment,
         "feedback_open": event.status in (EventStatus.ASSIGNMENTS_RELEASED, EventStatus.EVENT_COMPLETED) and bool(reg and reg.approved),
         "feedback_submitted": fb is not None,
@@ -123,6 +132,8 @@ def me(ctx: EmployeeContext = Depends(current_employee), db: Session = Depends(g
 
 class RegisterIn(BaseModel):
     gift_preference: str | None = Field(None, max_length=500)
+    interests: str | None = Field(None, max_length=2000)
+    avoid: str | None = Field(None, max_length=2000)
     wishlist: str | None = Field(None, max_length=2000)
 
 
@@ -145,7 +156,10 @@ def register(body: RegisterIn, ctx: EmployeeContext = Depends(current_employee),
     reg.registered_at = reg.registered_at if was_registered else utcnow()
     reg.withdrawn_at = None
     reg.gift_preference = (body.gift_preference or "").strip() or None
+    reg.interests = (body.interests or "").strip() or None
+    reg.avoid = (body.avoid or "").strip() or None
     reg.wishlist = (body.wishlist or "").strip() or None
+    reg.email_verified_at = reg.email_verified_at or utcnow()  # signed in through an emailed link
     if not was_registered:
         enqueue(db, key=f"registration_confirmation:{event.id}:{ctx.employee.id}:{utcnow().strftime('%Y%m%d%H%M%S')}",
                 template="registration_confirmation", to_email=ctx.employee.email, event_id=event.id, employee_id=ctx.employee.id)

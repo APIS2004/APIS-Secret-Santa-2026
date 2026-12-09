@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
-<p>Hello {{ name }},</p><p>Your Secret Santa assignment is here. Your assigned colleague is:</p><div style="margin:18px 0;padding:20px;border:2px dashed #b91c1c;border-radius:10px;text-align:center;"><div style="font-size:22px;font-weight:700;color:#991b1b;">{{ recipient_name }}</div>{% if recipient_department %}<div style="font-size:14px;color:#6b7280;margin-top:4px;">{{ recipient_department }}</div>{% endif %}</div>{% if recipient_wishlist %}<p><strong>Their wishlist:</strong><br>{{ recipient_wishlist }}</p>{% endif %}<table role="presentation" cellspacing="0" cellpadding="0" style="margin:16px 0;background:#faf8f5;border-radius:8px;width:100%;">
+<p>Hello {{ name }},</p><p>Your Secret Santa assignment is here. Your assigned colleague is:</p><div style="margin:18px 0;padding:20px;border:2px dashed #b91c1c;border-radius:10px;text-align:center;"><div style="font-size:22px;font-weight:700;color:#991b1b;">{{ recipient_name }}</div>{% if recipient_department %}<div style="font-size:14px;color:#6b7280;margin-top:4px;">{{ recipient_department }}</div>{% endif %}</div>{% if recipient_gift_preference or recipient_interests or recipient_avoid or recipient_wishlist %}<table role="presentation" cellspacing="0" cellpadding="0" style="margin:8px 0 16px;width:100%;font-size:14px;line-height:1.6;">
+{% if recipient_gift_preference %}<tr><td style="padding:4px 0;"><strong>Would like:</strong> {{ recipient_gift_preference }}</td></tr>{% endif %}
+{% if recipient_interests %}<tr><td style="padding:4px 0;"><strong>Interests:</strong> {{ recipient_interests }}</td></tr>{% endif %}
+{% if recipient_wishlist %}<tr><td style="padding:4px 0;"><strong>Wishlist:</strong> {{ recipient_wishlist }}</td></tr>{% endif %}
+{% if recipient_avoid %}<tr><td style="padding:4px 0;color:#991b1b;"><strong>Please avoid:</strong> {{ recipient_avoid }}</td></tr>{% endif %}
+</table>{% endif %}<table role="presentation" cellspacing="0" cellpadding="0" style="margin:16px 0;background:#faf8f5;border-radius:8px;width:100%;">
 <tr><td style="padding:14px 18px;font-size:14px;line-height:1.8;">
 {% if event_date %}<strong>Gift exchange:</strong> {{ event_date }}<br>{% endif %}
 {% if gift_budget %}<strong>Gift budget:</strong> {{ gift_budget }}<br>{% endif %}
