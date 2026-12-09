@@ -1,0 +1,10 @@
+Hello {{ name }},
+
+Here is your sign-in link for {{ event_name }} (works once, expires in {{ link_minutes }} minutes):
+{{ link }}
+
+If you did not ask for it, ignore this email.
+
+Regards,
+APIS HR Team
+APIS India Limited

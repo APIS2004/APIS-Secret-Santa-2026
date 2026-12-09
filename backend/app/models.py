@@ -1,0 +1,260 @@
+from datetime import date, datetime, timezone
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def as_utc(dt: datetime | None) -> datetime | None:
+    """SQLite drops tzinfo; normalise everything read back to aware UTC."""
+    if dt is None:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+TS = DateTime(timezone=True)
+
+
+class Role:
+    SUPER_ADMIN = "super_admin"
+    HR_ADMIN = "hr_admin"
+    HR_VIEWER = "hr_viewer"
+    ALL = (SUPER_ADMIN, HR_ADMIN, HR_VIEWER)
+
+
+class EventStatus:
+    DRAFT = "DRAFT"
+    APPROVED = "APPROVED"
+    REGISTRATION_OPEN = "REGISTRATION_OPEN"
+    REGISTRATION_CLOSED = "REGISTRATION_CLOSED"
+    PARTICIPANTS_APPROVED = "PARTICIPANTS_APPROVED"
+    ASSIGNMENTS_GENERATED = "ASSIGNMENTS_GENERATED"
+    ASSIGNMENTS_RELEASED = "ASSIGNMENTS_RELEASED"
+    EVENT_COMPLETED = "EVENT_COMPLETED"
+    ARCHIVED = "ARCHIVED"
+
+
+class RegStatus:
+    INVITED = "invited"
+    REGISTERED = "registered"
+    WITHDRAWN = "withdrawn"
+    INELIGIBLE = "ineligible"
+
+
+class EmailStatus:
+    PENDING = "pending"
+    SENDING = "sending"
+    ACCEPTED = "accepted"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class Employee(Base):
+    __tablename__ = "employees"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_code: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str | None] = mapped_column(String(254), index=True)
+    department: Mapped[str | None] = mapped_column(String(120))
+    designation: Mapped[str | None] = mapped_column(String(120))
+    location: Mapped[str | None] = mapped_column(String(120))
+    reporting_manager: Mapped[str | None] = mapped_column(String(200))
+    employment_status: Mapped[str | None] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)
+
+
+class AdminUser(Base):
+    __tablename__ = "admin_users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    password_hash: Mapped[str] = mapped_column(String(255))
+    role: Mapped[str] = mapped_column(String(32), default=Role.HR_ADMIN)
+    # Separate grant: only these admins may view the full assignment mapping.
+    can_view_assignments: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    failed_logins: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(TS)
+    last_login_at: Mapped[datetime | None] = mapped_column(TS)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class AuthSession(Base):
+    """Server-side session for both HR admins and employees."""
+
+    __tablename__ = "auth_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    kind: Mapped[str] = mapped_column(String(16))  # admin | employee
+    admin_user_id: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id", ondelete="CASCADE"))
+    employee_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id", ondelete="CASCADE"))
+    event_id: Mapped[int | None] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
+    csrf_token: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(TS)
+    ip: Mapped[str | None] = mapped_column(String(64))
+    user_agent: Mapped[str | None] = mapped_column(String(300))
+
+
+class Event(Base):
+    __tablename__ = "events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    event_date: Mapped[date | None] = mapped_column(Date)
+    registration_start: Mapped[datetime | None] = mapped_column(TS)
+    registration_end: Mapped[datetime | None] = mapped_column(TS)
+    assignment_date: Mapped[date | None] = mapped_column(Date)
+    gift_budget: Mapped[str | None] = mapped_column(String(100))
+    venue: Mapped[str | None] = mapped_column(String(200))
+    instructions: Mapped[str | None] = mapped_column(Text)
+    # Comma-separated list of location values that count as eligible (case-insensitive).
+    eligible_locations: Mapped[str] = mapped_column(String(500), default="Head Office")
+    # Comma-separated list of employment status values that count as active.
+    active_statuses: Mapped[str] = mapped_column(String(200), default="Active")
+    allow_mutual_pairs: Mapped[bool] = mapped_column(Boolean, default=False)
+    avoid_same_department: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(32), default=EventStatus.DRAFT)
+    assignment_version: Mapped[int] = mapped_column(Integer, default=0)
+    assignments_approved_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id"))
+    assignments_approved_at: Mapped[datetime | None] = mapped_column(TS)
+    released_at: Mapped[datetime | None] = mapped_column(TS)
+    participants_approved_at: Mapped[datetime | None] = mapped_column(TS)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)
+
+
+class Registration(Base):
+    __tablename__ = "registrations"
+    __table_args__ = (UniqueConstraint("event_id", "employee_id", name="uq_registration_event_employee"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(16), default=RegStatus.INVITED)
+    approved: Mapped[bool] = mapped_column(Boolean, default=False)
+    gift_preference: Mapped[str | None] = mapped_column(String(500))
+    wishlist: Mapped[str | None] = mapped_column(Text)
+    invited_at: Mapped[datetime | None] = mapped_column(TS)
+    registered_at: Mapped[datetime | None] = mapped_column(TS)
+    withdrawn_at: Mapped[datetime | None] = mapped_column(TS)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)
+
+    employee: Mapped[Employee] = relationship(lazy="joined")
+
+
+class AccessToken(Base):
+    """Single-use employee link token (invitation or sign-in link). Only the hash is stored."""
+
+    __tablename__ = "access_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    purpose: Mapped[str] = mapped_column(String(16))  # invite | login
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(TS)
+    used_at: Mapped[datetime | None] = mapped_column(TS)
+
+
+class Assignment(Base):
+    __tablename__ = "assignments"
+    __table_args__ = (
+        UniqueConstraint("event_id", "version", "santa_employee_id", name="uq_assignment_santa"),
+        UniqueConstraint("event_id", "version", "recipient_employee_id", name="uq_assignment_recipient"),
+        CheckConstraint("santa_employee_id <> recipient_employee_id", name="ck_assignment_not_self"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    santa_employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id"))
+    recipient_employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id"))
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class EmailJob(Base):
+    __tablename__ = "email_jobs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    idempotency_key: Mapped[str] = mapped_column(String(200), unique=True)
+    event_id: Mapped[int | None] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    employee_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id", ondelete="SET NULL"))
+    template: Mapped[str] = mapped_column(String(64), index=True)
+    to_email: Mapped[str] = mapped_column(String(254))
+    # Non-sensitive render context only. Assignment details are looked up at send time.
+    context: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(16), default=EmailStatus.PENDING, index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    last_error: Mapped[str | None] = mapped_column(String(1000))
+    provider_message_id: Mapped[str | None] = mapped_column(String(300))
+    sent_at: Mapped[datetime | None] = mapped_column(TS)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)
+
+
+class ScheduledCampaign(Base):
+    __tablename__ = "scheduled_campaigns"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    campaign: Mapped[str] = mapped_column(String(64))
+    run_at: Mapped[datetime] = mapped_column(TS)
+    status: Mapped[str] = mapped_column(String(16), default="scheduled")  # scheduled | done | failed | cancelled
+    result: Mapped[str | None] = mapped_column(String(1000))
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id"))
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    executed_at: Mapped[datetime | None] = mapped_column(TS)
+
+
+class Feedback(Base):
+    __tablename__ = "feedback"
+    __table_args__ = (UniqueConstraint("event_id", "employee_id", name="uq_feedback_event_employee"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id", ondelete="CASCADE"))
+    rating: Mapped[int | None] = mapped_column(Integer)
+    exchanged_gift: Mapped[bool | None] = mapped_column(Boolean)
+    budget_ok: Mapped[bool | None] = mapped_column(Boolean)
+    participate_next_year: Mapped[bool | None] = mapped_column(Boolean)
+    comments: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    actor_type: Mapped[str] = mapped_column(String(16))  # admin | employee | system
+    actor_id: Mapped[int | None] = mapped_column(Integer)
+    actor_label: Mapped[str | None] = mapped_column(String(254))
+    action: Mapped[str] = mapped_column(String(64), index=True)
+    entity: Mapped[str | None] = mapped_column(String(64))
+    entity_id: Mapped[int | None] = mapped_column(Integer)
+    details: Mapped[dict | None] = mapped_column(JSON)
+    ip: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow, index=True)

@@ -31,3 +31,7 @@ venv/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local dev artefacts
+backend/outbox/
+*.db

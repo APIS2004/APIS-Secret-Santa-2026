@@ -1,4 +1,4 @@
-// Verifies connectivity to Neon Postgres, Neon Auth JWKS, and Neon S3 storage.
+// Verifies connectivity to Neon Postgres, Neon S3 storage, and the Render API.
 // Prints no secrets. Run: npm run check:connections
 import "dotenv/config";
 import pg from "pg";
@@ -16,13 +16,6 @@ async function checkPostgres() {
   } finally {
     await client.end();
   }
-}
-
-async function checkJwks() {
-  const res = await fetch(process.env.NEON_AUTH_JWKS_URL);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const body = await res.json();
-  return `${body.keys?.length ?? 0} key(s)`;
 }
 
 async function checkS3() {
@@ -47,7 +40,6 @@ async function checkRender() {
 
 const checks = {
   Postgres: checkPostgres,
-  "Neon Auth JWKS": checkJwks,
   "S3 storage": checkS3,
   "Render API": checkRender,
 };
