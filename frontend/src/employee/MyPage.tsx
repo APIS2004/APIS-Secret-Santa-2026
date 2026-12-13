@@ -200,7 +200,7 @@ function EventDay({ me }: { me: Me }) {
     ['Secret kept until the reveal', true],
   ]
   return (
-    <Panel className="event-day relative overflow-hidden bg-navy-900 text-white">
+    <Panel dark className="relative overflow-hidden">
       <div className="grid items-center gap-6 md:grid-cols-[1fr_auto]">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-honey-300">Gift exchange day</p>
@@ -283,7 +283,7 @@ function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?
 
   if (phase !== 'open')
     return (
-      <Panel className="overflow-hidden bg-navy-900 text-center text-white">
+      <Panel dark className="overflow-hidden text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-honey-300">Your match is ready</p>
         <h2 className="font-display mt-2 text-3xl font-semibold sm:text-4xl">Your Golden Gift</h2>
         <button type="button" onClick={() => open()} disabled={phase === 'opening'} aria-label="Open my Golden Gift"

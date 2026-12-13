@@ -47,9 +47,9 @@ export function Shell({ children, lead, countdownTo, countdownLabel, wide }: {
   )
 }
 
-export function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function Panel({ children, className = '', dark = false }: { children: ReactNode; className?: string; dark?: boolean }) {
   return (
-    <div className={`rise rounded-3xl border border-paper-200 bg-white p-6 shadow-[0_1px_0_rgba(20,33,61,.04),0_24px_48px_-28px_rgba(20,33,61,.35)] sm:p-8 ${className}`}>
+    <div className={`rise rounded-3xl border p-6 ${dark ? 'border-navy-800 bg-navy-900 text-white' : 'border-paper-200 bg-white'} shadow-[0_1px_0_rgba(20,33,61,.04),0_24px_48px_-28px_rgba(20,33,61,.35)] sm:p-8 ${className}`}>
       {children}
     </div>
   )

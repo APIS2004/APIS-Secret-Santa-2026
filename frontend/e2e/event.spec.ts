@@ -17,7 +17,11 @@ const PEOPLE = [
 // 8x8 red PNG.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGO4YGCAFTEMLQkA2ntMAeuWKpoAAAAASUVORK5CYII=', 'base64')
 
-const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/screens/${name}.png`, fullPage: true })
+// Let entry fades and number count-ups finish so screenshots show the settled page.
+const shot = async (page: Page, name: string) => {
+  await page.waitForTimeout(1200)
+  await page.screenshot({ path: `test-results/screens/${name}.png`, fullPage: true, animations: 'disabled' })
+}
 
 function ist(d: Date, dateOnly = false) {
   const s = new Date(d.getTime() + 330 * 60_000).toISOString()
@@ -296,7 +300,8 @@ test('pages work on a phone and pass basic accessibility checks', async ({ brows
     const unlabeled = await page.evaluate(() => Array.from(document.querySelectorAll('input:not([type=hidden]):not([tabindex="-1"]), select, textarea'))
       .filter((el) => !(el as HTMLInputElement).labels?.length && !el.getAttribute('aria-label')).length)
     expect(unlabeled, `${url} has unlabelled fields`).toBe(0)
-    await page.screenshot({ path: `test-results/screens/mobile-${name}.png`, fullPage: true })
+    await page.waitForTimeout(1200)
+    await page.screenshot({ path: `test-results/screens/mobile-${name}.png`, fullPage: true, animations: 'disabled' })
   }
   await ctx.close()
 })
