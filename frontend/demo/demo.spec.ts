@@ -61,12 +61,12 @@ async function mail(prefix: string, to: string): Promise<string> {
 }
 const tokenIn = (text: string) => text.match(/token=([A-Za-z0-9_-]+)/)![1]
 
-/** Caption bar at the bottom of the screen, so the video explains itself without a voice-over. */
+/** Recording caption (not part of the app): a small card in the bottom-right corner, so the video explains itself without a voice-over. */
 async function say(page: Page, title: string, text = '', ms = 3200) {
   await page.evaluate(([t, s]) => {
     let el = document.getElementById('demo-cap')
     if (!el) { el = document.createElement('div'); el.id = 'demo-cap'; document.body.appendChild(el) }
-    el.setAttribute('style', 'position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:2147483000;width:min(920px,calc(100vw - 48px));background:rgba(7,37,25,.95);color:#fff;padding:14px 22px 15px;border-radius:18px;font:500 17px/1.45 "Inter Variable",Inter,"Segoe UI",sans-serif;box-shadow:0 24px 60px -20px rgba(0,0,0,.65);pointer-events:none;border:1px solid rgba(255,255,255,.14);transition:opacity .3s')
+    el.setAttribute('style', 'position:fixed;right:22px;bottom:22px;z-index:2147483000;width:min(430px,calc(100vw - 44px));background:rgba(7,37,25,.93);color:#fff;padding:12px 18px 13px;border-radius:16px;font:500 15px/1.45 "Inter Variable",Inter,"Segoe UI",sans-serif;box-shadow:0 24px 60px -20px rgba(0,0,0,.65);pointer-events:none;border:1px solid rgba(255,255,255,.14);transition:opacity .3s')
     el.innerHTML = `<div style="font-weight:700;color:#ffd45a;font-size:14px;letter-spacing:.01em;margin-bottom:3px">${t}</div><div>${s}</div>`
   }, [title, text])
   await pause(page, ms)

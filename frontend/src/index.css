@@ -105,6 +105,15 @@ body { @apply bg-white text-ink antialiased; font-feature-settings: "cv11", "ss0
 .buzzy-arm { transform-origin: 0% 100%; transform-box: fill-box; animation: wave-arm .8s ease-in-out infinite; }
 .buzzy-eyes { transform-origin: 50% 50%; transform-box: fill-box; animation: blink 4s ease-in-out infinite; }
 .buzzy-z { animation: drift-z 2s ease-out infinite; }
+/* Entrance: flies in once along a short arc, then settles into its idle float. */
+@keyframes buzzy-enter { 0% { transform: translate(-120px, -40px) rotate(-12deg); opacity: 0; } 60% { transform: translate(8px, 4px) rotate(4deg); opacity: 1; } 100% { transform: none; } }
+@keyframes flutter { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-6px) rotate(-4deg); } 75% { transform: translateY(-3px) rotate(4deg); } }
+@keyframes sparkle { 0%, 100% { opacity: 0; transform: scale(.4); } 50% { opacity: 1; transform: scale(1); } }
+.buzzy-enter { animation: buzzy-enter 1.1s var(--ease-out-soft) both; }
+.buzzy-excited .buzzy-float { animation: flutter 1.2s ease-in-out infinite; }
+.buzzy-deliver .buzzy-float { animation: float 1.6s ease-in-out infinite; }
+.buzzy-sparkle path { transform-box: fill-box; transform-origin: center; animation: sparkle 1.6s ease-in-out infinite; }
+.buzzy-sparkle path + path { animation-delay: .8s; }
 
 /* Golden Gift reveal */
 @keyframes gift-bob { 50% { transform: translateY(-10px) rotate(-1.5deg); } }
@@ -113,7 +122,12 @@ body { @apply bg-white text-ink antialiased; font-feature-settings: "cv11", "ss0
 @keyframes rays-in { from { transform: scale(.3); opacity: 0; } }
 @keyframes card-up { from { opacity: 0; transform: translateY(60px) scale(.92); } to { opacity: 1; transform: none; } }
 .gift-idle { animation: gift-bob 2.8s ease-in-out infinite; }
-.gift-opening .gg-lid { animation: lid-off 1s var(--ease-out-soft) forwards; }
+/* Opening: a short anticipation wiggle, then the lid flies off (total about 1.4 s; skippable). */
+@keyframes gift-wiggle { 0%, 100% { transform: none; } 20% { transform: rotate(-5deg) scale(1.03); } 40% { transform: rotate(5deg) scale(1.05); } 60% { transform: rotate(-3deg) scale(1.04); } 80% { transform: rotate(2deg) scale(1.02); } }
+@keyframes name-in { from { opacity: 0; letter-spacing: .12em; filter: blur(8px); } to { opacity: 1; letter-spacing: normal; filter: none; } }
+.gift-opening > span { animation: gift-wiggle .45s ease-in-out; }
+.gift-opening .gg-lid { animation: lid-off 1s var(--ease-out-soft) .4s forwards; }
+.name-in { animation: name-in .9s var(--ease-out-soft) .15s both; }
 .gg-lid { transform-box: fill-box; transform-origin: 50% 100%; }
 .gg-rays { background: conic-gradient(from 0deg, transparent 0 8deg, rgba(255, 212, 90, .35) 8deg 12deg, transparent 12deg 30deg); border-radius: 50%; -webkit-mask: radial-gradient(circle, #000 30%, transparent 70%); mask: radial-gradient(circle, #000 30%, transparent 70%); animation: rays 16s linear infinite; }
 .gift-opening .gg-rays { animation: rays 6s linear infinite, rays-in 1.2s var(--ease-out-soft); opacity: 1 !important; }

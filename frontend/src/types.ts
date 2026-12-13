@@ -50,6 +50,8 @@ export interface EventT {
   can_reveal_santas: boolean
   event_time: string | null
   available_actions: string[]
+  /** The one public registration address (from the server's PUBLIC_BASE_URL). */
+  registration_url: string
 }
 
 export interface Employee {

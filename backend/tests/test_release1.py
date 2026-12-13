@@ -333,3 +333,90 @@ def test_do_not_pair_rules_and_withdrawal_after_the_draw(client):
     # Withdrawing the same person twice is refused.
     assert client.post(f"/api/v1/events/{eid}/participants/{emp[leaver]}/withdraw-after-draw",
                        json={"reason": "Leaving the company on 20 Dec"}).status_code == 409
+
+
+def test_registration_url_comes_from_settings_and_localhost_is_refused_in_production():
+    from app.core.config import Settings
+    s = Settings(public_base_url="https://santa.apisindia.com/", environment="production")
+    assert s.registration_url == "https://santa.apisindia.com/register"
+    assert s.public_url_problem() is None
+    assert Settings(public_base_url="http://localhost:5173", environment="production").public_url_problem()
+    assert Settings(public_base_url="http://127.0.0.1:8765", environment="production").public_url_problem()
+    assert Settings(public_base_url="http://localhost:5173", environment="development").public_url_problem() is None
+
+
+def test_automation_plan_never_shows_a_passed_step_as_scheduled():
+    from datetime import date, timedelta
+    from app.models import Event, EventStatus
+    from app.services.automation import plan_view
+    from app.models import utcnow
+    e = Event(name="x", status=EventStatus.EVENT_COMPLETED, automation_enabled=False, automation_done={},
+              registration_start=utcnow() - timedelta(days=5), registration_end=utcnow() - timedelta(days=3),
+              assignment_release_at=utcnow() - timedelta(days=2), event_date=date.today(),
+              require_email_verification=True, send_gift_reminder=True, gift_reminder_days=3, send_final_reminder=True,
+              send_event_day_email=True, send_feedback_request=True)
+    states = {p["key"]: p["state"] for p in plan_view(e)}
+    assert "scheduled" not in states.values()
+    assert states["open_registration"] == "manual" and states["release_assignments"] == "manual"
+    assert states["feedback_request"] == "passed"
+    e.status = EventStatus.REGISTRATION_OPEN
+    e.registration_end = utcnow() + timedelta(days=1)
+    e.assignment_release_at = utcnow() + timedelta(days=2)
+    e.event_date = date.today() + timedelta(days=9)
+    states = {p["key"]: p["state"] for p in plan_view(e)}
+    assert states["open_registration"] == "manual"
+    assert states["close_registration"] == "paused"  # automation off: nothing will happen by itself
+    e.automation_enabled = True
+    assert {p["key"]: p["state"] for p in plan_view(e)}["close_registration"] == "scheduled"
+
+
+def test_email_retry_is_bounded_and_never_sends_twice(db_reset, monkeypatch):
+    """A temporary failure is retried later; success is recorded once; the same key never queues again;
+    a permanent failure stops; an assignment email whose outcome is unknown is never resent by itself."""
+    from datetime import timedelta
+    from app.database import SessionLocal
+    from app.models import EmailJob, EmailStatus, utcnow
+    from app.services.email import service
+    from app.services.email.providers import EmailSendError
+
+    calls = []
+
+    class Flaky:
+        def __init__(self, outcomes): self.outcomes = outcomes
+        def send(self, mail):
+            calls.append(mail.to_email if hasattr(mail, "to_email") else mail)
+            o = self.outcomes.pop(0)
+            if isinstance(o, Exception): raise o
+            return o
+
+    ctx = {"title": "t", "lines": ["a"], "name": "HR"}
+    with SessionLocal() as db:
+        assert service.enqueue(db, key="k1", template="hr_summary", to_email="hr@apistest.in", context=ctx)
+        assert not service.enqueue(db, key="k1", template="hr_summary", to_email="hr@apistest.in", context=ctx)
+        db.commit()
+
+        provider = Flaky([EmailSendError("timeout", permanent=False), "msg-1"])
+        monkeypatch.setattr(service, "get_provider", lambda s: provider)
+        assert service.process_email_queue(db)["results"] == {EmailStatus.PENDING: 1}
+        job = db.scalar(service.select(EmailJob).where(EmailJob.idempotency_key == "k1"))
+        assert job.next_attempt_at > utcnow()  # waits before retrying
+        assert service.process_email_queue(db)["processed"] == 0  # not yet due
+        job.next_attempt_at = utcnow() - timedelta(seconds=1); db.commit()
+        assert service.process_email_queue(db)["results"] == {EmailStatus.ACCEPTED: 1}
+        assert service.process_email_queue(db)["processed"] == 0  # accepted mail is never picked up again
+        assert len(calls) == 2
+
+        assert service.enqueue(db, key="k2", template="hr_summary", to_email="bad@apistest.in", context=ctx); db.commit()
+        monkeypatch.setattr(service, "get_provider", lambda s: Flaky([EmailSendError("refused", permanent=True)]))
+        assert service.process_email_queue(db)["results"] == {EmailStatus.FAILED: 1}
+
+        # Crash mid-send: assignment email -> failed (check inbox first), other email -> retried.
+        for key, tpl in (("k3", "assignment"), ("k4", "hr_summary")):
+            db.add(EmailJob(idempotency_key=key, template=tpl, to_email="x@apistest.in", context=ctx,
+                            status=EmailStatus.SENDING, attempts=1, next_attempt_at=utcnow(),
+                            updated_at=utcnow() - timedelta(hours=2)))
+        db.commit()
+        assert service.recover_stuck_jobs(db) == 2
+        states = {j.idempotency_key: j.status for j in db.scalars(service.select(EmailJob))}
+        assert states["k3"] == EmailStatus.FAILED and states["k4"] == EmailStatus.PENDING
+        assert service.retry_failed(db, None) == 1  # only k2: assignment k3 needs an explicit HR choice

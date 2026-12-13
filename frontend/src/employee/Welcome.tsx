@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api, fmtDate, fmtDateTime } from '../api'
+import { api, exchangeAt, fmtDate, fmtDateTime } from '../api'
 import { motion } from 'motion/react'
 import { Buzzy, BuzzySays } from '../components/buzzy'
 import { ChristmasScene } from '../components/festive'
@@ -22,6 +22,9 @@ export interface PublicEvent {
   locations: string[]
   require_email_verification: boolean
   require_master_match: boolean
+  event_time: string | null
+  released_at: string | null
+  registration_url: string
 }
 
 export function usePublicEvent() {
@@ -32,7 +35,8 @@ export function usePublicEvent() {
   return event
 }
 
-export const istMidnight = (d: string | null) => (d ? `${d}T00:00:00+05:30` : null)
+/** When the gift exchange starts (IST). Every countdown and date on the employee pages uses this. */
+export const exchangeStart = (e: { event_date: string | null; event_time?: string | null } | null | undefined) => exchangeAt(e?.event_date, e?.event_time)
 
 const STEP_ICONS = [
   'M5 12l5 5L20 7',
@@ -42,12 +46,17 @@ const STEP_ICONS = [
 ]
 
 /** The four moments of the event, used on the welcome page and the personal page. */
-export function Timeline({ event, current }: { event: PublicEvent | { registration_end: string | null; assignment_release_at: string | null; event_date: string | null }; current?: number }) {
+type TimelineEvent = { registration_end: string | null; assignment_release_at: string | null; released_at?: string | null; event_date: string | null; event_time?: string | null }
+
+export function Timeline({ event, current }: { event: TimelineEvent; current?: number }) {
+  // Once the draw is out, show when it actually happened (HR may release before the planned time).
+  const draw = event.released_at ? `Done ${fmtDateTime(event.released_at)}` : event.assignment_release_at ? fmtDateTime(event.assignment_release_at) : 'Done fairly, at random'
+  const exchange = event.event_date ? [fmtDate(event.event_date), event.event_time].filter((x) => x && x !== '-').join(', ') : 'Christmas'
   const steps = [
     { t: 'Join', d: event.registration_end ? `Open until ${fmtDateTime(event.registration_end)}` : 'Register with your employee ID' },
-    { t: 'The draw', d: event.assignment_release_at ? fmtDateTime(event.assignment_release_at) : 'Done fairly, at random' },
+    { t: 'The draw', d: draw },
     { t: 'Golden Gift', d: 'Open your page to see who you are buying for' },
-    { t: 'Gift exchange', d: event.event_date ? fmtDate(event.event_date) : 'Christmas' },
+    { t: 'Gift exchange', d: exchange },
   ]
   const fill = current === undefined ? 0 : Math.min(1, current / (steps.length - 1))
   return (
@@ -99,7 +108,7 @@ export default function Welcome() {
   const facts = event ? [['Gift exchange', fmtDate(event.event_date)], ['Budget', event.gift_budget], ['Venue', event.venue]].filter(([, v]) => v && v !== '-') : []
 
   return (
-    <Shell wide hero={<ChristmasScene />} countdownTo={istMidnight(event?.event_date ?? null)}
+    <Shell wide hero={<ChristmasScene />} countdownTo={exchangeStart(event)}
       kicker={event ? (open ? (event.registration_end ? `Registration is open until ${fmtDate(event.registration_end)}` : 'Registration is open') : 'Registration is closed') : undefined}
       lead="Draw a colleague's name, find them something thoughtful, and swap gifts at the Head Office Christmas exchange. It takes two minutes to join."
       actions={event && (
@@ -142,7 +151,7 @@ export default function Welcome() {
                 </>
               )}
             </div>
-            <Buzzy mood={open ? 'wave' : 'wait'} size={160} className="mx-auto hidden md:block" />
+            <Buzzy mood={open ? 'wave' : 'wait'} size={160} className="mx-auto hidden md:block" enter />
           </div>
         </Panel>
 

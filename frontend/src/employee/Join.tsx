@@ -2,12 +2,12 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'motion/react'
 import { api } from '../api'
-import { BuzzySays, type Mood } from '../components/buzzy'
+import { Buzzy, BuzzySays, type Mood } from '../components/buzzy'
 import { SuccessCheck, celebrate } from '../components/festive'
 import { Alert, Button, Field, inputCls } from '../components/ui'
 import { Arrow, Panel, PreferenceFields, Shell, ctaCls, type Prefs } from './EmployeePages'
 import { PhotoPicker } from './PhotoPicker'
-import { RULES, RuleIcon, istMidnight, usePublicEvent } from './Welcome'
+import { RULES, RuleIcon, exchangeStart, usePublicEvent } from './Welcome'
 
 interface Found {
   found: boolean
@@ -132,7 +132,7 @@ export default function Join() {
 
   if (done)
     return (
-      <Shell countdownTo={istMidnight(event.event_date)}>
+      <Shell countdownTo={exchangeStart(event)}>
         <Panel className="text-center">
           <SuccessCheck />
           <h2 className="font-display mt-5 text-4xl text-ink sm:text-5xl">{done.status === 'registered' ? `Nearly there${firstName ? `, ${firstName}` : ''}!` : 'You are already registered'}</h2>
@@ -140,7 +140,7 @@ export default function Join() {
           {done.status === 'registered' && event.require_email_verification && (
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .6 }}
               className="mx-auto mt-7 flex max-w-md gap-4 rounded-2xl bg-paper p-5 text-left text-[15px] leading-relaxed text-ink ring-1 ring-paper-200">
-              <RuleIcon d="M4 4h16v16H4zM22 6l-10 7L2 6" />
+              <Buzzy mood="deliver" size={64} className="shrink-0" enter />
               <div>
               <strong className="block">Last step: check your inbox</strong>
               Open the email from the HR team and press <em>Confirm my registration</em>. It also opens your personal Secret Santa page. Not there after a few minutes? Check spam or junk.
@@ -152,18 +152,18 @@ export default function Join() {
     )
 
   return (
-    <Shell countdownTo={istMidnight(event.event_date)} title={<>Join Secret Santa</>} lead="Two minutes, four short steps. Buzzy will guide you.">
+    <Shell countdownTo={exchangeStart(event)} title={<>Join Secret Santa</>} lead="Two minutes, four short steps. Buzzy will guide you.">
       <Panel>
         <Progress step={step} />
 
         {step === 0 && (
           <StepPane key={0} id={0} dir={dir}>
           <form onSubmit={find}>
-            {say(busy ? 'think' : 'wave', <>Hi! I am <strong>Buzzy</strong>. Type your employee ID and I will find you in the HR records.</>)}
+            {say(busy || (me && !me.found) ? 'think' : me?.found ? 'cheer' : 'wave', <>Hi! I am <strong>Buzzy</strong>. Type your employee ID and I will find you in the HR records.</>)}
             <div className="flex flex-wrap items-end gap-3">
               <div className="min-w-[220px] flex-1">
                 <Field label="Employee ID" hint="As on your ID card or salary slip, for example HO0123.">
-                  <input key={shake} className={`${inputCls} min-h-13 text-lg font-semibold tracking-wider ${shake ? 'shake' : ''}`} required maxLength={64} value={code} autoFocus autoComplete="off"
+                  <input key={shake} className={`${inputCls} min-h-13 text-lg font-semibold tracking-wider ${shake ? 'shake' : ''}`} required maxLength={64} value={code} autoFocus autoComplete="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="search"
                     onChange={(e) => { setCode(e.target.value.toUpperCase()); setMe(null) }} />
                 </Field>
               </div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
-import { api, fmtDate, fmtDateTime } from '../api'
+import { api, exchangeAt, fmtDate, fmtDateTime } from '../api'
 import { Alert, Button, Field, inputCls } from '../components/ui'
 import { Bee, Countdown, Logo, Snow, SuccessCheck, celebrate } from '../components/festive'
 
@@ -139,7 +139,7 @@ export function Confirm() {
     api<ConfirmResult>('/public/confirm', { body: { token } }).then((r) => { setRes(r); if (r.status === 'confirmed') celebrate({ big: true }) }).catch((e) => setError(e instanceof Error ? e.message : 'This link could not be used.'))
   }, [token])
   return (
-    <Shell countdownTo={res?.event.event_date ? `${res.event.event_date}T00:00:00+05:30` : null}>
+    <Shell countdownTo={exchangeAt(res?.event.event_date)}>
       <Panel className="text-center">
         {error ? (
           <>

@@ -29,7 +29,8 @@ export default defineConfig({
     env: {
       DATABASE_URL: 'sqlite:///./demo.db',
       ENVIRONMENT: 'development',
-      PUBLIC_BASE_URL: 'http://localhost:8765',
+      // The address shown on the share card and QR code: the test site, never localhost.
+      PUBLIC_BASE_URL: 'https://apis-santa-release1-test.onrender.com',
       BOOTSTRAP_ADMIN_EMAIL: DEMO_ADMIN.email,
       BOOTSTRAP_ADMIN_PASSWORD: DEMO_ADMIN.password,
       BOOTSTRAP_ADMIN_NAME: DEMO_ADMIN.name,

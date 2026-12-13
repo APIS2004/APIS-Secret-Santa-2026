@@ -9,6 +9,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.ratelimit import limit
 from app.core.security import hash_token
 from app.database import get_db
@@ -57,6 +58,9 @@ def get_public_event(db: Session = Depends(get_db)):
             "locations": _split(event.eligible_locations),
             "require_email_verification": event.require_email_verification,
             "require_master_match": event.require_master_match,
+            "event_time": event.event_time,
+            "released_at": event.released_at,
+            "registration_url": get_settings().registration_url,
         }
     }
 

@@ -7,7 +7,7 @@ import { GoldenBox, celebrate } from '../components/festive'
 import { Alert, Button, Field, inputCls } from '../components/ui'
 import { CalendarLink, Panel, PreferenceFields, Shell, type Prefs } from './EmployeePages'
 import { PhotoPicker } from './PhotoPicker'
-import { RULES, RuleIcon, Timeline, istMidnight } from './Welcome'
+import { RULES, RuleIcon, Timeline, exchangeStart } from './Welcome'
 
 const h3 = 'font-display text-3xl text-ink'
 
@@ -35,7 +35,7 @@ function DrawRing({ to }: { to: string }) {
 
 interface Me {
   employee: { name: string; first_name: string; department: string | null; employee_code: string; email_masked: string | null }
-  event: { name: string; status: string; event_date: string | null; event_time: string | null; registration_end: string | null; assignment_release_at: string | null; gift_budget: string | null; venue: string | null; instructions: string | null }
+  event: { name: string; status: string; event_date: string | null; event_time: string | null; registration_end: string | null; assignment_release_at: string | null; gift_budget: string | null; venue: string | null; instructions: string | null; released_at: string | null }
   stage: 'not_registered' | 'confirm_email' | 'waiting' | 'revealed' | 'not_in_draw' | 'completed'
   registration_open: boolean
   can_edit_wishes: boolean
@@ -136,7 +136,7 @@ export default function MyPage() {
   if (me === null) return <Shell title="My Secret Santa page" lead="Your personal page: your status, your gift hints and, after the draw, your Golden Gift."><Panel><RequestLink /></Panel></Shell>
 
   const ev = me.event
-  const countdownTo = me.stage === 'waiting' && ev.assignment_release_at ? ev.assignment_release_at : istMidnight(ev.event_date)
+  const countdownTo = me.stage === 'waiting' && ev.assignment_release_at ? ev.assignment_release_at : exchangeStart(ev)
   return (
     <Shell wide countdownTo={countdownTo} countdownLabel={me.stage === 'waiting' && ev.assignment_release_at ? 'to the draw' : 'to the gift exchange'}
       title={<>Hello {me.employee.first_name}</>}
@@ -180,7 +180,7 @@ function StageView({ me, reload, setMe }: { me: Me; reload: () => void; setMe: (
         </Panel>
       )
     case 'confirm_email':
-      return <Panel><BuzzySays mood="think">One more thing: please press <strong>Confirm my registration</strong> in the email we sent to {me.employee.email_masked}.</BuzzySays></Panel>
+      return <Panel><BuzzySays mood="deliver">One more thing: please press <strong>Confirm my registration</strong> in the email we sent to {me.employee.email_masked}.</BuzzySays></Panel>
     case 'waiting':
       return (
         <>
@@ -212,7 +212,7 @@ function StageView({ me, reload, setMe }: { me: Me; reload: () => void; setMe: (
     case 'completed':
       return (
         <>
-          <Panel><div className="grid items-center gap-6 md:grid-cols-[auto_1fr]"><Buzzy mood="sleep" size={130} className="mx-auto" /><div><h2 className="font-display text-4xl text-ink">That's a wrap!</h2><p className="mt-3 text-lg text-muted">Thank you for making Christmas at APIS a little more magical.</p></div></div></Panel>
+          <Panel><div className="grid items-center gap-6 md:grid-cols-[auto_1fr]"><Buzzy mood="wave" size={130} className="mx-auto" /><div><h2 className="font-display text-4xl text-ink">That's a wrap!</h2><p className="mt-3 text-lg text-muted">Thank you for making Christmas at APIS a little more magical.</p></div></div></Panel>
           {me.assignment_available && <Revealed me={me} setMe={setMe} quiet />}
           {me.feedback_open && <FeedbackCard me={me} reload={reload} />}
         </>
@@ -312,13 +312,13 @@ function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?
     if (skip || reduced) { setPhase('open'); return }
     setPhase('opening')
     api<Match>('/portal/assignment').then(setMatch).catch((e) => setError(e instanceof Error ? e.message : String(e)))
-    setTimeout(() => celebrate({ y: 0.45, big: true }), 450)
-    setTimeout(() => setPhase('open'), 1300)
+    setTimeout(() => celebrate({ y: 0.45, big: true }), 850)
+    setTimeout(() => setPhase('open'), 1500)
   }
 
   if (phase !== 'open')
     return (
-      <Panel dark className="overflow-hidden py-12 text-center">
+      <Panel dark className="relative overflow-hidden py-12 text-center">
         <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-medium ring-1 ring-white/15"><i className="live-dot h-2 w-2 rounded-full bg-[#5ee19a]" />Your match is ready</span>
         <h2 className="font-display mt-4 text-5xl sm:text-6xl">Your Golden Gift</h2>
         <p className="mt-3 text-lg text-white/75">{phase === 'opening' ? 'Opening...' : 'Tap the gift to see who you are surprising this Christmas.'}</p>
@@ -328,6 +328,7 @@ function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?
           {/* The bob is on the artwork, not the button, so the tap target stays still. */}
           <span className={`relative block transition-transform duration-300 hover:scale-105 ${phase === 'opening' ? '' : 'gift-idle'}`}><GoldenBox size={230} /></span>
         </button>
+        <div className="pointer-events-none absolute bottom-10 right-[8%] hidden sm:block" aria-hidden="true"><Buzzy mood={phase === 'opening' ? 'cheer' : 'excited'} size={96} enter /></div>
         <div><button type="button" className="mt-4 rounded-full px-4 py-2 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white" onClick={() => open(true)}>Skip the animation</button></div>
       </Panel>
     )
@@ -339,7 +340,7 @@ function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?
           <div className="grid gap-8 md:grid-cols-[1fr_240px]">
             <div>
               <p className="text-[15px] font-semibold text-holly-600">You are the Secret Santa for</p>
-              <h2 className="font-display mt-2 text-5xl text-ink sm:text-6xl">{match.recipient_name}</h2>
+              <h2 className="font-display name-in mt-2 text-5xl text-ink sm:text-6xl">{match.recipient_name}</h2>
               <p className="mt-2 text-lg text-muted">{[match.recipient_designation, match.recipient_department].filter(Boolean).join(', ')}</p>
               <dl className="mt-7 grid gap-3 sm:grid-cols-2">
                 {([['Would enjoy', match.gift_preference], ['Interests', match.interests], ['Wishlist', match.wishlist], ['Budget', ev(me).gift_budget]] as const).filter(([, v]) => v).map(([k, v], i) => (
