@@ -42,7 +42,10 @@ function toForm(e: EventT): Form {
 
 export default function EventSettings() {
   const { event, refreshEvents, selectEvent, can } = useAdmin()
-  const [creating, setCreating] = useState(!event)
+  // 'New event' was clicked; with no event at all the page also shows the create form.
+  // Derived, so an event list that loads after the first render still shows the event.
+  const [newEvent, setNewEvent] = useState(false)
+  const creating = newEvent || !event
   const [form, setForm] = useState<Form>(event ? toForm(event) : blank)
   const [busy, setBusy] = useState(false)
   const flash = useFlash()
@@ -76,7 +79,7 @@ export default function EventSettings() {
         const created = await api<EventT>('/events', { body: payload })
         await refreshEvents()
         selectEvent(created.id)
-        setCreating(false)
+        setNewEvent(false)
         flash.ok('Event created.')
       } else {
         await api<EventT>(`/events/${event.id}`, { method: 'PUT', body: payload })
@@ -97,7 +100,7 @@ export default function EventSettings() {
       <PageHeader
         title={creating ? 'Create event' : 'Event settings'}
         subtitle={!creating && event ? <>Status: <Badge tone={statusTone(event.status)}>{humanize(event.status)}</Badge></> : 'Configure the Secret Santa event without changing code.'}
-        actions={can.write && !creating && <Button variant="secondary" onClick={() => { setCreating(true); setForm(blank) }}>New event</Button>}
+        actions={can.write && !creating && <Button variant="secondary" onClick={() => { setNewEvent(true); setForm(blank) }}>New event</Button>}
       />
       {flash.msg && <div className="mb-4"><Alert tone={flash.msg.tone}>{flash.msg.text}</Alert></div>}
 
