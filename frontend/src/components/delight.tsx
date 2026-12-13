@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 /** Small, free, browser-native touches for the Golden Gift: a synthesized chime (Web Audio, no files),
  * a short vibration (Android browsers; iPhones ignore it), and a share card drawn on a canvas.
@@ -94,11 +94,14 @@ export async function drawShareCard(firstName: string, eventName: string): Promi
 
 export function ShareCardButton({ firstName, eventName, className = '' }: { firstName: string; eventName: string; className?: string }) {
   const [busy, setBusy] = useState(false)
+  // Draw the card ahead of time: iPhones only allow sharing straight after a tap, not after a slow drawing step.
+  const ready = useRef<Promise<Blob | null> | null>(null)
+  useEffect(() => { ready.current = drawShareCard(firstName, eventName) }, [firstName, eventName])
   return (
     <button type="button" disabled={busy} className={className} onClick={async () => {
       setBusy(true)
       try {
-        const blob = await drawShareCard(firstName, eventName)
+        const blob = await (ready.current ?? drawShareCard(firstName, eventName))
         if (!blob) return
         const file = new File([blob], 'secret-santa.png', { type: 'image/png' })
         if (navigator.canShare?.({ files: [file] })) {

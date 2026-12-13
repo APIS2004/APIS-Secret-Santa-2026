@@ -11,6 +11,7 @@ Rules:
   any message. HR moderation shows the message only, never who wrote it or to whom.
 """
 
+import re
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -86,7 +87,7 @@ class ChatIn(BaseModel):
 
 @router.post("/portal/chat")
 def send_chat(body: ChatIn, ctx: EmployeeContext = Depends(current_employee), db: Session = Depends(get_db)):
-    text = "\n".join(line.strip() for line in body.body.strip().splitlines())
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(line.strip() for line in body.body.strip().splitlines()))
     if not text:
         raise HTTPException(422, "Write a message first.")
     if chat_state(ctx.event) != "open" or not _approved(db, ctx):

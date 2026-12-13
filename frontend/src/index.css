@@ -120,6 +120,8 @@ body { @apply bg-white text-ink antialiased; font-feature-settings: "cv11", "ss0
 @keyframes lid-off { 40% { transform: translate(0, -60px) rotate(-12deg); } 100% { transform: translate(-30px, -260px) rotate(-40deg); opacity: 0; } }
 @keyframes rays { to { transform: rotate(360deg); } }
 @keyframes rays-in { from { transform: scale(.3); opacity: 0; } }
+@keyframes msg-in { from { opacity: 0; transform: translateY(8px) scale(.97); } }
+.msg-in { animation: msg-in .28s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes card-up { from { opacity: 0; transform: translateY(60px) scale(.92); } to { opacity: 1; transform: none; } }
 .gift-idle { animation: gift-bob 2.8s ease-in-out infinite; }
 /* Opening: a short anticipation wiggle, then the lid flies off (total about 1.4 s; skippable). */

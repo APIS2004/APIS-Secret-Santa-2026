@@ -82,6 +82,19 @@ export function Panel({ children, className = '', dark = false }: { children: Re
   )
 }
 
+/** A friendly hint while typing; the server makes the final check. */
+function linkCheck(raw: string): { ok: boolean; msg: string } {
+  const v = raw.trim()
+  if (/\s/.test(v)) return { ok: false, msg: 'A web address has no spaces. Paste the link from your browser.' }
+  try {
+    const u = new URL(/^[a-z]+:\/\//i.test(v) ? v : `https://${v}`)
+    if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) throw new Error()
+    return { ok: true, msg: `Link to ${u.hostname.replace(/^www\./, '')}` }
+  } catch {
+    return { ok: false, msg: 'That does not look like a web address yet.' }
+  }
+}
+
 export type Prefs = { gift_preference: string; interests: string; avoid: string; wishlist: string; wishlist_links: string[] }
 
 export const emptyPrefs: Prefs = { gift_preference: '', interests: '', avoid: '', wishlist: '', wishlist_links: [] }
@@ -116,12 +129,27 @@ export function PreferenceFields({ v, set }: { v: Prefs; set: <K extends keyof P
         <legend className="text-sm font-semibold text-ink">Gift idea links</legend>
         <p className="mt-1 text-[13px] text-muted">Optional. Up to three shop links, so your Secret Santa can see exactly what you mean.</p>
         <div className="mt-2 space-y-2">
-          {[0, 1, 2].slice(0, Math.min(3, v.wishlist_links.filter(Boolean).length + 1)).map((i) => (
-            <input key={i} type="text" inputMode="url" autoCapitalize="none" spellCheck={false} maxLength={500} className={inputCls}
-              aria-label={`Gift idea link ${i + 1}`} placeholder="https://www.example.com/the-thing-i-would-love"
-              value={v.wishlist_links[i] ?? ''}
-              onChange={(e) => { const next = [...v.wishlist_links]; next[i] = e.target.value; set('wishlist_links', next) }} />
-          ))}
+          {/* Always one empty box after the last filled one (up to three), so no link is ever hidden. */}
+          {[0, 1, 2].slice(0, Math.min(3, v.wishlist_links.reduce((last, l, i) => (l.trim() ? i : last), -1) + 2)).map((i) => {
+            const val = v.wishlist_links[i] ?? ''
+            const check = linkCheck(val)
+            return (
+              <div key={i}>
+                <div className="relative">
+                  <input type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={500} className={`${inputCls} pr-11`}
+                    aria-label={`Gift idea link ${i + 1}`} aria-describedby={val ? `link-hint-${i}` : undefined} placeholder="https://www.example.com/the-thing-i-would-love"
+                    value={val} onChange={(e) => { const next = [...v.wishlist_links]; next[i] = e.target.value; set('wishlist_links', next) }} />
+                  {val && (
+                    <button type="button" aria-label={`Remove link ${i + 1}`} className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-muted hover:bg-paper hover:text-ink"
+                      onClick={() => set('wishlist_links', v.wishlist_links.filter((_, n) => n !== i))}>
+                      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+                    </button>
+                  )}
+                </div>
+                {val && <p id={`link-hint-${i}`} className={`mt-1 text-[13px] ${check.ok ? 'text-pine-700' : 'text-amber-700'}`}>{check.msg}</p>}
+              </div>
+            )
+          })}
         </div>
       </fieldset>
     </div>

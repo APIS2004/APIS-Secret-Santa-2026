@@ -15,6 +15,7 @@ export function ThankYouWall() {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [confirmId, setConfirmId] = useState<number | null>(null)
   const load = useCallback(() => { api<WallT>('/portal/wall').then(setWall).catch(() => {}) }, [])
   useEffect(() => {
     load()
@@ -29,16 +30,25 @@ export function ThankYouWall() {
     try { setWall(await api<WallT>('/portal/wall', { body: { body: text } })); setText('') }
     catch (err) { setError(err instanceof Error ? err.message : String(err)) } finally { setBusy(false) }
   }
+  async function remove(id: number) {
+    setConfirmId(null)
+    try { setWall(await api<WallT>(`/portal/wall/${id}`, { method: 'DELETE' })) }
+    catch (err) { setError(err instanceof Error ? err.message : String(err)) }
+  }
+  const left = 3 - wall.notes.filter((n) => n.mine).length
 
   return (
     <Panel>
       <h3 className="text-lg font-semibold text-ink">Thank-you wall</h3>
       <p className="mt-1 text-[15px] text-muted">Say thanks to your Secret Santa, or share the best moment of the day. Everyone in the draw can read it.</p>
       {wall.can_post ? (
-        <form className="mt-4 flex gap-2" onSubmit={post}>
-          <label className="sr-only" htmlFor="wall-text">Your note</label>
-          <input id="wall-text" className={inputCls} maxLength={280} value={text} onChange={(e) => setText(e.target.value)} placeholder="Thank you, Santa! The plant is already on my desk." autoComplete="off" />
-          <Button type="submit" busy={busy} disabled={!text.trim()}>Post</Button>
+        <form className="mt-4" onSubmit={post}>
+          <div className="flex gap-2">
+            <label className="sr-only" htmlFor="wall-text">Your note</label>
+            <input id="wall-text" className={inputCls} maxLength={280} value={text} onChange={(e) => { setText(e.target.value); setError(null) }} placeholder="Thank you, Santa! The plant is already on my desk." autoComplete="off" />
+            <Button type="submit" busy={busy} disabled={!text.trim()}>Post</Button>
+          </div>
+          <p className="mt-1 flex justify-between text-xs text-muted"><span>{left} of 3 notes left</span>{text.length > 200 && <span className={text.length >= 280 ? 'text-holly-700' : ''}>{280 - text.length} characters left</span>}</p>
         </form>
       ) : <p className="mt-4 text-sm text-muted">You have posted your three notes. Thank you!</p>}
       {error && <div className="mt-3"><Alert tone="error">{error}</Alert></div>}
@@ -50,7 +60,9 @@ export function ThankYouWall() {
               <p className="whitespace-pre-line break-words text-[15px] text-ink">{n.body}</p>
               <div className="mt-3 flex items-end justify-between gap-2 text-xs text-muted">
                 <span><strong className="text-ink">{n.name}</strong>{n.department && <>, {n.department}</>}<br />{fmtDateTime(n.created_at)}</span>
-                {n.mine && <button className="underline" onClick={async () => setWall(await api<WallT>(`/portal/wall/${n.id}`, { method: 'DELETE' }))}>Delete</button>}
+                {n.mine && (confirmId === n.id
+                  ? <span className="whitespace-nowrap">Delete? <button className="font-semibold text-holly-700 underline" onClick={() => remove(n.id)}>Yes</button> <button className="underline" onClick={() => setConfirmId(null)}>No</button></span>
+                  : <button className="underline" onClick={() => setConfirmId(n.id)}>Delete</button>)}
               </div>
             </motion.li>
           ))}

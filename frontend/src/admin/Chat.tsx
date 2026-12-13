@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, fmtDateTime } from '../api'
-import { Alert, Badge, Button, Card, Empty, PageHeader, Spinner, Stat } from '../components/ui'
+import { Alert, Badge, Button, Card, Empty, PageHeader, Spinner, Stat, useConfirm } from '../components/ui'
 import { useFlash, useLoad } from '../hooks'
 import { useAdmin } from './AdminContext'
 
@@ -19,6 +19,7 @@ export default function SantaChatAdmin() {
   const flash = useFlash()
   const { data, loading, reload } = useLoad(() => (event ? api<Overview>(`/events/${event.id}/chat`) : Promise.resolve(null)), [event?.id])
   const [busy, setBusy] = useState(false)
+  const { ask, dialog } = useConfirm()
   if (!event) return <><PageHeader title="Santa Chat" /><Empty>Create an event first (Event Settings).</Empty></>
   const act = async (fn: () => Promise<unknown>) => { setBusy(true); try { await fn(); await reload() } catch (e) { flash.fail(e) } finally { setBusy(false) } }
   return (
@@ -26,10 +27,14 @@ export default function SantaChatAdmin() {
       <PageHeader title="Chat & Wall" subtitle="Anonymous notes between each Santa and the colleague they give to. Opens once the draw is out; read-only after the event."
         actions={can.write && data ? (
           <Button variant={data.enabled ? 'secondary' : 'primary'} busy={busy}
-            onClick={() => act(() => api(`/events/${event.id}/chat`, { body: { enabled: !data.enabled } }))}>
+            onClick={() => data.enabled
+              ? ask('Turn the Santa chat off?', 'Every conversation disappears from personal pages and nobody can send messages. Messages are kept, and turning it back on brings them back.',
+                  async () => { await api(`/events/${event.id}/chat`, { body: { enabled: false } }); await reload() }, 'Turn chat off', 'danger')
+              : act(() => api(`/events/${event.id}/chat`, { body: { enabled: true } }))}>
             {data.enabled ? 'Turn chat off' : 'Turn chat on'}
           </Button>
         ) : undefined} />
+      {dialog}
       {flash.msg && <div className="mb-4"><Alert tone={flash.msg.tone}>{flash.msg.text}</Alert></div>}
       {loading && !data ? <Spinner /> : data && (
         <>

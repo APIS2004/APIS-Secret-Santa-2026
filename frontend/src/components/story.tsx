@@ -22,6 +22,7 @@ export function BuzzyStory() {
   const s = SCENES[i]
   return (
     <section aria-roledescription="carousel" aria-label="Buzzy's story" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(reduced)}
+      onFocus={() => setPaused(true)}
       className="relative overflow-hidden rounded-3xl bg-navy-900 p-6 text-white sm:p-9">
       <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#f5b800]/20 blur-3xl" aria-hidden="true" />
       <div className="grid items-center gap-6 sm:grid-cols-[auto_1fr]">
