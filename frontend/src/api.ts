@@ -86,3 +86,25 @@ export function toLocalInput(v?: string | null) {
 export function fromLocalInput(v: string) {
   return v ? `${v}:00+05:30` : null
 }
+
+/** Today's date in India (YYYY-MM-DD), whatever the device's own time zone. */
+export function istToday() {
+  return new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)
+}
+
+/**
+ * The moment of the gift exchange in IST: the event date plus the exchange time when HR has set one
+ * that reads like "4:00 pm" or "16:00", otherwise the start of that day.
+ */
+export function exchangeAt(date: string | null | undefined, time?: string | null): string | null {
+  if (!date) return null
+  const m = (time ?? '').trim().toLowerCase().match(/^(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?$/)
+  let hh = 0, mm = 0
+  if (m) {
+    hh = Number(m[1]); mm = Number(m[2] ?? 0)
+    if (m[3] === 'pm' && hh < 12) hh += 12
+    if (m[3] === 'am' && hh === 12) hh = 0
+    if (hh > 23 || mm > 59) { hh = 0; mm = 0 }
+  }
+  return `${date}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00+05:30`
+}

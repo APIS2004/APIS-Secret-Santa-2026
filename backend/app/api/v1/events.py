@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.common import get_event
+from app.core.config import get_settings
 from app.core.timefmt import IST
 from app.database import get_db
 from app.deps import AdminContext, any_admin, hr_admin
@@ -69,6 +70,7 @@ def event_out(e: Event) -> dict:
         "can_reveal_santas": can_reveal_santas(e),
         "created_at": e.created_at,
         "available_actions": [a for a, (frm, _) in TRANSITIONS.items() if e.status in frm],
+        "registration_url": get_settings().registration_url,
     }
 
 

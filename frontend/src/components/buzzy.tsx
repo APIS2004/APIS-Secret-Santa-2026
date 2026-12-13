@@ -11,17 +11,20 @@ import type { ReactNode } from 'react'
  *  cheer   on success and in the Golden Gift reveal
  *  shush   keep-it-secret reminders
  *  sleep   after the event
+ *  deliver carries the envelope when an email has just been sent (confirm your email)
+ *  excited flutters beside a countdown or the closed Golden Gift (anticipation)
+ * `enter` adds a one-time fly-in from the left (the entrance), used once per screen, never in a loop.
  * Every animation is CSS and stops for reduced motion or when the tab is hidden.
  */
-export type Mood = 'wave' | 'think' | 'wait' | 'cheer' | 'shush' | 'sleep'
+export type Mood = 'wave' | 'think' | 'wait' | 'cheer' | 'shush' | 'sleep' | 'deliver' | 'excited'
 
 const NAVY = '#14213d'
 
-export function Buzzy({ mood = 'wave', size = 120, className = '' }: { mood?: Mood; size?: number; className?: string }) {
+export function Buzzy({ mood = 'wave', size = 120, className = '', enter = false }: { mood?: Mood; size?: number; className?: string; enter?: boolean }) {
   const eyesClosed = mood === 'sleep'
   return (
     <svg width={size} height={size} viewBox="0 0 120 120" role="img" aria-label="Buzzy, the APIS Christmas bee"
-      className={`buzzy buzzy-${mood} overflow-visible ${className}`}>
+      className={`buzzy buzzy-${mood} overflow-visible ${enter ? 'buzzy-enter' : ''} ${className}`}>
       <ellipse cx="58" cy="112" rx="30" ry="4" fill={NAVY} opacity=".12" className="buzzy-shadow" />
       <g className="buzzy-float">
         {/* wings */}
@@ -38,6 +41,18 @@ export function Buzzy({ mood = 'wave', size = 120, className = '' }: { mood?: Mo
         {mood === 'cheer' && <path className="buzzy-arm" d="M74 66q10-14 8-30" stroke={NAVY} strokeWidth="3" fill="none" strokeLinecap="round" />}
         {mood === 'think' && <path d="M80 76q10 2 12-8" stroke={NAVY} strokeWidth="3" fill="none" strokeLinecap="round" />}
         {mood === 'shush' && <path d="M82 82q12-4 13-22" stroke={NAVY} strokeWidth="3" fill="none" strokeLinecap="round" />}
+        {mood === 'deliver' && (
+          <g className="buzzy-gift">
+            <rect x="70" y="76" width="26" height="17" rx="2" fill="#fff" stroke={NAVY} strokeWidth="1.5" />
+            <path d="M70.8 77l12.2 9 12.2-9" stroke={NAVY} strokeWidth="1.5" fill="none" strokeLinejoin="round" />
+            <circle cx="83" cy="86" r="3" fill="#b3202a" />
+          </g>
+        )}
+        {mood === 'excited' && (
+          <g className="buzzy-sparkle" fill="#f8c51f" stroke={NAVY} strokeWidth="1">
+            <path d="M108 20l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" /><path d="M20 30l1.4 3.4 3.4 1.4-3.4 1.4L20 39.6l-1.4-3.4-3.4-1.4 3.4-1.4z" />
+          </g>
+        )}
         {mood === 'wait' && (
           <g className="buzzy-gift">
             <rect x="72" y="74" width="22" height="18" rx="2.5" fill="#b3202a" stroke={NAVY} strokeWidth="1.5" />
@@ -61,7 +76,8 @@ export function Buzzy({ mood = 'wave', size = 120, className = '' }: { mood?: Mo
           </g>
         )}
         {mood === 'cheer' && <path d="M89 60q6 6 11 0z" fill={NAVY} />}
-        {(mood === 'wave' || mood === 'wait') && <path d="M90 61q4 3 8 0" stroke={NAVY} strokeWidth="2" fill="none" strokeLinecap="round" />}
+        {mood === 'excited' && <ellipse cx="94" cy="61.5" rx="3" ry="3.4" fill={NAVY} />}
+        {(mood === 'wave' || mood === 'wait' || mood === 'deliver') && <path d="M90 61q4 3 8 0" stroke={NAVY} strokeWidth="2" fill="none" strokeLinecap="round" />}
         {mood === 'think' && <path d="M91 62h6" stroke={NAVY} strokeWidth="2" strokeLinecap="round" />}
         {mood === 'shush' && <><circle cx="94" cy="61" r="2" fill={NAVY} /><path d="M95 66v-9" stroke={NAVY} strokeWidth="3" strokeLinecap="round" /></>}
         {mood === 'sleep' && <text x="104" y="38" fontSize="11" fontWeight="700" fill={NAVY} className="buzzy-z">z</text>}

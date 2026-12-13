@@ -70,6 +70,18 @@ class Settings(BaseSettings):
     frontend_dist: str = str(ROOT_DIR / "frontend" / "dist")
 
     @property
+    def registration_url(self) -> str:
+        """The one public registration address: emails, the share card and the QR code all use it."""
+        return self.public_base_url.rstrip("/") + "/register"
+
+    def public_url_problem(self) -> str | None:
+        """Production must never hand out a localhost link (it would be useless on anyone else's phone)."""
+        host = self.public_base_url.split("://", 1)[-1].split("/", 1)[0].split(":", 1)[0].lower()
+        if self.is_production and host in ("localhost", "127.0.0.1", "0.0.0.0", "::1", ""):
+            return f"PUBLIC_BASE_URL must be the address employees open, not {self.public_base_url!r}, in production."
+        return None
+
+    @property
     def is_production(self) -> bool:
         return self.environment == "production"
 

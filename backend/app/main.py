@@ -39,6 +39,12 @@ def bootstrap_admin() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
+    if problem := settings.public_url_problem():
+        # Fail the deploy instead of emailing links and printing QR codes that point nowhere.
+        log.error(problem)
+        raise RuntimeError(problem)
+    if settings.is_production and not settings.public_base_url.startswith("https://"):
+        log.warning("PUBLIC_BASE_URL is not https: links work, but sign-in cookies are sent unencrypted.")
     bootstrap_admin()
     worker = None
     if settings.run_worker:

@@ -48,7 +48,7 @@ export function announcement(e: EventT, url: string) {
 
 export function ShareLink() {
   const { event } = useAdmin()
-  const url = `${window.location.origin}/register`
+  const url = event?.registration_url ?? `${window.location.origin}/register`
   const qr = useQr(url, 440)
   if (!event) return null
   const text = announcement(event, url)
@@ -92,7 +92,7 @@ export function ShareLink() {
 /** A4 notice-board poster with the QR code. Opens in its own tab; the browser print dialog does the rest. */
 export function Poster() {
   const { user, loading, event } = useAdmin()
-  const url = `${window.location.origin}/register`
+  const url = event?.registration_url ?? `${window.location.origin}/register`
   const qr = useQr(url, 600)
   if (loading) return null
   if (!user) return <Navigate to="/admin/login" replace />
@@ -142,6 +142,9 @@ const STATE: Record<string, { tone: Tone; label: string }> = {
   failed: { tone: 'red', label: 'Failed' },
   off: { tone: 'gray', label: 'Off' },
   not_set: { tone: 'orange', label: 'Date not set' },
+  manual: { tone: 'green', label: 'Done by HR' },
+  passed: { tone: 'gray', label: 'Not needed' },
+  paused: { tone: 'gray', label: 'Waiting: automation off' },
 }
 
 export function Automation({ onChanged, flashOk }: { onChanged: () => Promise<void>; flashOk: (s: string) => void }) {
@@ -178,7 +181,7 @@ export function Automation({ onChanged, flashOk }: { onChanged: () => Promise<vo
           const st = STATE[s.state] ?? { tone: 'gray' as Tone, label: s.state }
           return (
             <li key={s.key} className="relative">
-              <span className={`absolute -left-[31px] top-1 h-3.5 w-3.5 rounded-full border-2 border-white ${s.state === 'done' ? 'bg-pine-600' : s.state === 'failed' ? 'bg-holly-600' : 'bg-slate-300'}`} />
+              <span className={`absolute -left-[31px] top-1 h-3.5 w-3.5 rounded-full border-2 border-white ${['done', 'manual'].includes(s.state) ? 'bg-pine-600' : s.state === 'failed' ? 'bg-holly-600' : 'bg-slate-300'}`} />
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="font-medium">{s.label}</span>
                 <Badge tone={st.tone}>{st.label}</Badge>

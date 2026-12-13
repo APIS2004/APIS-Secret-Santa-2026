@@ -1,21 +1,40 @@
 import { Link } from 'react-router'
 import { motion } from 'motion/react'
-import { api, fmtDate, fmtDateTime } from '../api'
+import { api, fmtDate, fmtDateTime, istToday } from '../api'
 import { Alert, Badge, Card, Empty, PageHeader, Spinner, Stat } from '../components/ui'
 import { useLoad, usePoll } from '../hooks'
 import type { Dashboard as D, RegistrationRow } from '../types'
 import { useAdmin } from './AdminContext'
 
-const STEPS: { status: string; label: string; next: string; to: string }[] = [
-  { status: 'DRAFT', label: 'Draft', next: 'Review event settings and approve the event.', to: '/admin/event' },
-  { status: 'APPROVED', label: 'Approved', next: 'Set the dates and arm automation, then share the registration link.', to: '/admin/event' },
-  { status: 'REGISTRATION_OPEN', label: 'Registration open', next: 'Share the registration link and watch sign-ups live.', to: '/admin/registrations' },
-  { status: 'REGISTRATION_CLOSED', label: 'Registration closed', next: 'Validate and approve the participant list.', to: '/admin/participants' },
-  { status: 'PARTICIPANTS_APPROVED', label: 'Participants approved', next: 'Generate assignments.', to: '/admin/assignments' },
-  { status: 'ASSIGNMENTS_GENERATED', label: 'Assignments generated', next: 'Review validation, approve, then release.', to: '/admin/assignments' },
-  { status: 'ASSIGNMENTS_RELEASED', label: 'Released', next: 'Monitor email delivery and schedule reminders.', to: '/admin/emails' },
-  { status: 'EVENT_COMPLETED', label: 'Completed', next: 'Review feedback and the final report.', to: '/admin/feedback' },
+/**
+ * The event lifecycle as HR sees it. Most stages are the stored status; "Draw approved" and
+ * "Exchange day" are read from the approval and the date, so every screen agrees.
+ */
+const STEPS: { label: string; next: string; to: string }[] = [
+  { label: 'Draft', next: 'Review the event settings and approve the event.', to: '/admin/event' },
+  { label: 'Approved', next: 'Open registration (or arm automation to open it on its date), then share the link.', to: '/admin/event' },
+  { label: 'Registration open', next: 'Share the registration link and watch sign-ups.', to: '/admin/registrations' },
+  { label: 'Registration closed', next: 'Check and approve the participant list.', to: '/admin/participants' },
+  { label: 'Participants approved', next: 'Generate the draw.', to: '/admin/assignments' },
+  { label: 'Draw generated', next: 'A second HR admin reviews and approves the draw.', to: '/admin/assignments' },
+  { label: 'Draw approved', next: 'Release the draw: each participant gets one private email.', to: '/admin/assignments' },
+  { label: 'Released', next: 'Watch email delivery and collect gifts at the desk.', to: '/admin/gifts' },
+  { label: 'Exchange day', next: 'Run the exchange, open the Santa reveal, then mark the event completed.', to: '/admin/gifts' },
+  { label: 'Completed', next: 'Read the feedback and close the year.', to: '/admin/feedback' },
 ]
+
+export function stageIndex(ev: { status: string; assignments_approved_at: string | null; event_date: string | null }) {
+  switch (ev.status) {
+    case 'DRAFT': return 0
+    case 'APPROVED': return 1
+    case 'REGISTRATION_OPEN': return 2
+    case 'REGISTRATION_CLOSED': return 3
+    case 'PARTICIPANTS_APPROVED': return 4
+    case 'ASSIGNMENTS_GENERATED': return ev.assignments_approved_at ? 6 : 5
+    case 'ASSIGNMENTS_RELEASED': return ev.event_date && ev.event_date <= istToday() ? 8 : 7
+    default: return 9
+  }
+}
 
 export default function Dashboard() {
   const { event } = useAdmin()
@@ -39,8 +58,8 @@ export default function Dashboard() {
     )
 
   const ev = data.event
-  const idx = STEPS.findIndex((s) => s.status === ev.status)
-  const step = STEPS[idx]
+  const idx = stageIndex(ev)
+  const step = idx < STEPS.length - 1 || ev.status === 'EVENT_COMPLETED' ? STEPS[idx] : undefined
   const maxDept = Math.max(1, ...data.departments.map((d) => d.eligible))
 
   return (
@@ -65,9 +84,9 @@ export default function Dashboard() {
         <div className="relative h-2 overflow-hidden rounded-full bg-paper-200">
           <motion.div className="absolute inset-y-0 left-0 rounded-full bg-navy-600" initial={{ width: 0 }} animate={{ width: `${((idx + 1) / STEPS.length) * 100}%` }} transition={{ duration: 1, ease: [.2, .8, .2, 1] }} />
         </div>
-        <ol className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4 xl:grid-cols-8">
+        <ol className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-5">
           {STEPS.map((s, i) => (
-            <li key={s.status} className={`flex items-center gap-2 text-[13px] ${i === idx ? 'font-semibold text-ink' : i < idx ? 'text-pine-700' : 'text-slate-400'}`}>
+            <li key={s.label} className={`flex items-center gap-2 text-[13px] ${i === idx ? 'font-semibold text-ink' : i < idx ? 'text-pine-700' : 'text-slate-400'}`}>
               <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-bold ${i < idx ? 'bg-pine-600 text-white' : i === idx ? 'bg-holly-600 text-white' : 'bg-paper-200 text-muted'}`}>
                 {i < idx ? <svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="3.5" fill="none" strokeLinecap="round" /></svg> : i + 1}
               </span>
@@ -84,7 +103,7 @@ export default function Dashboard() {
       </Card>
 
       <div className="mb-6 grid gap-6 lg:grid-cols-[1fr_380px]">
-        <NextUp ev={ev} />
+        <NextUp ev={ev} manualNext={step} />
         <RecentSignups eventId={ev.id} />
       </div>
 
@@ -175,32 +194,41 @@ function Setup({ items }: { items: { label: string; hint?: string; done: boolean
   )
 }
 
-function NextUp({ ev }: { ev: NonNullable<D['event']> }) {
-  const next = ev.automation_plan.find((p) => p.state === 'scheduled')
-  const done = ev.automation_plan.filter((p) => ['done', 'skipped'].includes(p.state)).length
+function NextUp({ ev, manualNext }: { ev: NonNullable<D['event']>; manualNext?: { label: string; next: string; to: string } }) {
+  const armed = ev.automation_enabled
+  const finished = ['EVENT_COMPLETED', 'ARCHIVED'].includes(ev.status)
+  // Only a step that will really run by itself is shown as "next automatic step".
+  const next = armed && !finished ? ev.automation_plan.find((p) => p.state === 'scheduled') : undefined
+  const counted = ev.automation_plan.filter((p) => ['done', 'skipped', 'manual', 'passed'].includes(p.state)).length
   return (
     <section className="night relative overflow-hidden rounded-2xl p-6 text-white">
       <div className="relative">
         <div className="flex items-center justify-between gap-3">
           <p className="text-[15px] font-semibold text-white">Control centre</p>
-          <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-white/15 ${ev.automation_enabled ? 'bg-white/10' : 'bg-white/5 text-white/70'}`}>
-            <span className={`h-2 w-2 rounded-full ${ev.automation_enabled ? 'live-dot bg-[#5ee19a]' : 'bg-white/40'}`} />
-            {ev.automation_enabled ? 'Automation running' : 'Automation off'}
+          <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-white/15 ${armed ? 'bg-white/10' : 'bg-white/5 text-white/70'}`}>
+            <span className={`h-2 w-2 rounded-full ${armed ? 'live-dot bg-[#5ee19a]' : 'bg-white/40'}`} />
+            {armed ? 'Automation running' : 'Automation off'}
           </span>
         </div>
-        {next ? (
+        {finished ? (
+          <p className="font-display mt-5 text-[34px]">All done. Merry Christmas!</p>
+        ) : next ? (
           <>
             <p className="mt-5 text-sm text-white/65">Next automatic step</p>
             <p className="font-display mt-1 text-[34px]">{next.label}</p>
             <p className="mt-1 font-semibold text-honey-300">{next.at_ist}</p>
           </>
-        ) : (
-          <p className="font-display mt-5 text-[34px]">{ev.status === 'EVENT_COMPLETED' ? 'All done. Merry Christmas!' : 'No step scheduled'}</p>
-        )}
+        ) : manualNext ? (
+          <>
+            <p className="mt-5 text-sm text-white/65">{armed ? 'Waiting for HR' : 'Next step for HR'}</p>
+            <p className="font-display mt-1 text-[30px] leading-tight">{manualNext.next}</p>
+            <Link to={manualNext.to} className="group mt-3 inline-flex items-center gap-1.5 font-semibold text-honey-300">Go there <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">&rarr;</span></Link>
+          </>
+        ) : null}
         <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-white/10">
-          <motion.div className="h-full rounded-full bg-honey-400" initial={{ width: 0 }} animate={{ width: `${(done / Math.max(1, ev.automation_plan.length)) * 100}%` }} transition={{ duration: 1, ease: [.2, .8, .2, 1] }} />
+          <motion.div className="h-full rounded-full bg-honey-400" initial={{ width: 0 }} animate={{ width: `${(counted / Math.max(1, ev.automation_plan.length)) * 100}%` }} transition={{ duration: 1, ease: [.2, .8, .2, 1] }} />
         </div>
-        <p className="mt-2 text-xs text-white/60">{done} of {ev.automation_plan.length} steps complete</p>
+        <p className="mt-2 text-xs text-white/60">{counted} of {ev.automation_plan.length} scheduled steps behind us</p>
         <div className="mt-5 flex flex-wrap gap-2 text-sm">
           <Link to="/admin/event" className="inline-flex min-h-9 items-center rounded-full bg-white/10 px-4 font-semibold ring-1 ring-white/10 transition hover:bg-white/20">Schedule</Link>
           <Link to="/admin/registrations" className="inline-flex min-h-9 items-center rounded-full bg-white/10 px-4 font-semibold ring-1 ring-white/10 transition hover:bg-white/20">Registrations</Link>

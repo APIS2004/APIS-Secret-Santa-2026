@@ -66,17 +66,47 @@ def plan(event: Event) -> list[Step]:
     ]
 
 
+# Lifecycle order, used to tell which steps the event has already moved past.
+ORDER = [S.DRAFT, S.APPROVED, S.REGISTRATION_OPEN, S.REGISTRATION_CLOSED, S.PARTICIPANTS_APPROVED,
+         S.ASSIGNMENTS_GENERATED, S.ASSIGNMENTS_RELEASED, S.EVENT_COMPLETED, S.ARCHIVED]
+# A step is behind the event once its status has reached this point (whoever moved it there).
+PASSED_AT = {
+    "open_registration": S.REGISTRATION_OPEN,
+    "confirmation_reminder": S.REGISTRATION_CLOSED,
+    "close_registration": S.REGISTRATION_CLOSED,
+    "release_assignments": S.ASSIGNMENTS_RELEASED,
+    "gift_reminder": S.EVENT_COMPLETED,
+    "final_reminder": S.EVENT_COMPLETED,
+    "celebration": S.EVENT_COMPLETED,
+    "feedback_request": S.EVENT_COMPLETED,
+}
+
+
+def _reached(event: Event, status: str) -> bool:
+    try:
+        return ORDER.index(event.status) >= ORDER.index(status)
+    except ValueError:
+        return False
+
+
 def plan_view(event: Event) -> list[dict]:
+    """The schedule as HR should read it. A step the event has already moved past (for example because
+    HR opened registration by hand) is shown as done by HR or not needed, never as still scheduled."""
     done = event.automation_done or {}
     out = []
     for st in plan(event):
         rec = done.get(st.key)
         if rec:
             state = rec.get("outcome", "done")
+        elif _reached(event, PASSED_AT[st.key]):
+            # Moved past by hand. Status changes are HR actions; reminders were simply not sent.
+            state = "manual" if st.key in ("open_registration", "close_registration", "release_assignments") else "passed"
         elif not st.enabled:
             state = "off"
         elif st.at is None:
             state = "not_set"
+        elif not event.automation_enabled:
+            state = "paused"
         else:
             state = "scheduled"
         out.append({"key": st.key, "label": st.label, "at": st.at, "at_ist": fmt_datetime(st.at), "state": state,

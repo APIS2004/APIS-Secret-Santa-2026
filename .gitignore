@@ -39,3 +39,6 @@ backend/outbox/
 # Local screenshots and preview config
 screenshots/
 .claude/launch.json
+
+# Downloaded demo videos
+demo-video/
