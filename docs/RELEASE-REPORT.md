@@ -2,23 +2,23 @@
 
 Status words: **PASS** = tested and works. **FAIL** = tested and does not work yet. **NEEDS APPROVAL** = a decision or spend only you can make. **NOT TESTED** = changed or present but not yet proven.
 
-Commits: `c2383d2` (lifecycle, registration address, motion) and `7e7d6fa` (HR portal loaded on demand), on `release-1`, **not pushed yet**. CI (browser tests, build) runs only after the push.
+Commits: `c2383d2` (lifecycle, registration address, motion) and `7e7d6fa` (HR portal loaded on demand), on `release-1`, pushed. CI run 49172036690 passed (backend, frontend, browser end-to-end, Docker). Demo run 49172036763 recorded a new 6:55 video, checked frame by frame.
 
 ## 1. Issues seen in the demo video
 
 | Issue | Cause found | Fix | Status |
 | --- | --- | --- | --- |
-| Share card and QR code showed a localhost address | The page built the link from the browser's own address, so a recording on a local machine printed localhost | The server now sends one `registration_url` from `PUBLIC_BASE_URL`; the share card and poster use it. In production the server refuses to start with a localhost address. The demo recorder now uses the test-site address. | Backend: **PASS** (test). Page: **NOT TESTED** until CI. QR scanned with a phone: **NOT TESTED** |
-| Different dates on different screens | 1) Countdowns counted to midnight, ignoring the exchange time. 2) After HR released the draw early, employee pages still showed the planned date. 3) The demo moves the exchange to "today" to show event day (shown on screen as "Fast forward"). | One helper `exchangeStart` for every countdown (date plus time, in IST). Timeline shows "Done <actual time>" once released. All dates come from the one event record. | **NOT TESTED** in browser (type-check passes) |
-| Completed event while the control centre still showed an earlier step | The automation plan showed a step as "Scheduled" if automation had not recorded it, even when HR had done it by hand, and even when automation was off | Steps HR passed by hand show "Done by HR" or "Not needed"; with automation off they show "Waiting: automation off". The control centre shows only a step that will really run; otherwise the next HR step with a link; "All done" when completed. Lifecycle bar gains "Draw approved" and "Exchange day". | Backend: **PASS** (test). Dashboard: **NOT TESTED** until CI |
+| Share card and QR code showed a localhost address | The page built the link from the browser's own address, so a recording on a local machine printed localhost | The server now sends one `registration_url` from `PUBLIC_BASE_URL`; the share card and poster use it. In production the server refuses to start with a localhost address. The demo recorder now uses the test-site address. | Backend: **PASS** (test). Share card shows the test-site address: **PASS** (new video). QR scanned with a phone: **NOT TESTED** |
+| Different dates on different screens | 1) Countdowns counted to midnight, ignoring the exchange time. 2) After HR released the draw early, employee pages still showed the planned date. 3) The demo moves the exchange to "today" to show event day (shown on screen as "Fast forward"). | One helper `exchangeStart` for every countdown (date plus time, in IST). Timeline shows "Done <actual time>" once released. All dates come from the one event record. | **PASS** in CI browser tests and the new video; check on a real phone: **NOT TESTED** |
+| Completed event while the control centre still showed an earlier step | The automation plan showed a step as "Scheduled" if automation had not recorded it, even when HR had done it by hand, and even when automation was off | Steps HR passed by hand show "Done by HR" or "Not needed"; with automation off they show "Waiting: automation off". The control centre shows only a step that will really run; otherwise the next HR step with a link; "All done" when completed. Lifecycle bar gains "Draw approved" and "Exchange day". | **PASS** (test, and the new video: "Next step for HR" while registering, "All done" and stage 10 of 10 when completed) |
 | Dark banner at the bottom | Recording caption added by the demo script; **not part of the app** | Made a smaller card in the bottom-right corner of future recordings | **PASS** (not in app code) |
 
 ## 2. Motion and Buzzy
 
 | Item | Status |
 | --- | --- |
-| Buzzy states: wave (greeting), think, wait (gift carrying), cheer (happy, success, celebration), shush, sleep, **new**: deliver (envelope after joining and "confirm your email"), excited (beside the closed Golden Gift), and a one-time fly-in entrance | **NOT TESTED** in browser |
-| Golden Gift: wiggle of anticipation, lid flies off, confetti, Buzzy cheers, name blurs into focus, hints follow in a stagger; about 1.5 s; "Skip the animation" kept; reduced motion opens instantly | **NOT TESTED** in browser |
+| Buzzy states: wave (greeting), think, wait (gift carrying), cheer (happy, success, celebration), shush, sleep, **new**: deliver (envelope after joining and "confirm your email"), excited (beside the closed Golden Gift), and a one-time fly-in entrance | **PASS** (renders in CI and the new video) |
+| Golden Gift: wiggle of anticipation, lid flies off, confetti, Buzzy cheers, name blurs into focus, hints follow in a stagger; about 1.5 s; "Skip the animation" kept; reduced motion opens instantly | **PASS** (e2e test opens it; seen in the new video) |
 | Golden Gift rules: shows only the signed-in person's match (server reads it from the session, no ID in the URL); nothing is generated during a reveal; survives refresh | **PASS** (existing tests `test_employee_journey_end_to_end`, `test_viewer_cannot_see_assignments`) |
 | Animations pause in background tabs and respect reduced motion | **PASS** (code review); smoothness on an ordinary Android phone: **NOT TESTED** |
 
@@ -66,7 +66,7 @@ Measured cold start on the test site: **27.7 s** for the first request after idl
 
 | Measure | Before | After |
 | --- | --- | --- |
-| Main script (CI build of ed573d6) | 606 KB, 191 KB compressed, includes the whole HR portal | HR portal split into its own file, loaded only at /admin. New size: **NOT TESTED** until CI builds it |
+| Main script (CI build of ed573d6) | 606 KB, 191 KB compressed, includes the whole HR portal | Employee script 466 KB, **150 KB compressed (21% less)**; HR portal is a separate 143 KB (43 KB compressed) file loaded only at /admin. **PASS** (CI run 49172036690) |
 | Backend first response after idle (test site) | 27.7 s | Depends on the host decision |
 
 ## 8. Tests run today
@@ -75,16 +75,14 @@ Measured cold start on the test site: **27.7 s** for the first request after idl
 | --- | --- |
 | Backend (pytest) | **PASS**, 65 tests (3 new) |
 | Front-end type-check (app and demo recorder) | **PASS** |
-| Browser end-to-end, build, Docker image | **NOT TESTED**: run in CI after the push |
+| Browser end-to-end, build, Docker image | **PASS** (CI run 49172036690) |
 
 ## 9. Not done in this pass
 
 - Regrouping the HR sidebar: reviewed, the existing grouped sections were kept; no change made.
 - Full mobile audit on a real Android phone, and a phone scan of the QR code.
-- Re-recording the demo video with these changes (runs automatically after the push).
 
 ## 10. Needs your decision
 
-1. **Push `release-1`** so CI and the new demo recording run.
-2. **Production host**: APIS internal server (ask IT for a server, a host name and an HTTPS certificate) or Render Starter at $7 a month.
-3. **Real emails**: approval before any mail goes to employees.
+1. **Production host**: APIS internal server (ask IT for a server, a host name and an HTTPS certificate) or Render Starter at $7 a month.
+2. **Real emails**: approval before any mail goes to employees.
