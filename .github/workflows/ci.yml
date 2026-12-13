@@ -48,6 +48,19 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+      - name: Assemble the internal-server release bundle
+        working-directory: .
+        run: |
+          mkdir -p release/frontend
+          cp -r frontend/dist release/frontend/dist
+          rsync -a --exclude '.venv' --exclude '__pycache__' --exclude 'tests' --exclude '*.db*' --exclude 'outbox' --exclude '.env' backend/ release/backend/
+          cp -r deploy release/deploy
+          git rev-parse HEAD > release/VERSION
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apis-santa-release
+          path: release/
+          retention-days: 30
 
   e2e:
     name: end-to-end (browser)

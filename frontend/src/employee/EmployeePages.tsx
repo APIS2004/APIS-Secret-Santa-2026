@@ -22,7 +22,7 @@ export function Shell({ children, lead, countdownTo, countdownLabel, wide }: {
         <FlyingBee path="M-80 210 C 160 60, 380 250, 620 130 S 1020 30, 1500 170" duration={24} />
         <FlyingBee path="M1500 90 C 1200 220, 900 40, 640 180 S 180 120, -100 60" duration={31} delay={9} size={30} />
         <div className={`relative mx-auto ${wide ? 'max-w-5xl' : 'max-w-3xl'} px-5 pb-24 pt-14 sm:pt-16`}>
-          <a href="/register" className="rise inline-block rounded-full transition hover:scale-[1.02]" aria-label="APIS Secret Santa registration">
+          <a href="/" className="rise inline-block rounded-full transition hover:scale-[1.02]" aria-label="APIS Secret Santa home">
             <Logo className="h-12 sm:h-14" />
           </a>
           <p className="rise rise-1 mt-6 text-xs font-semibold uppercase tracking-[0.28em] text-honey-300">Head Office &middot; Christmas 2026</p>
@@ -120,7 +120,7 @@ export function Confirm() {
           <>
             <h2 className="font-display text-2xl font-semibold text-navy-900">That link did not work</h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">{error}</p>
-            <p className="mt-4 text-sm text-slate-600">Registered already? Submitting the <a className="font-semibold underline" href="/register">registration form</a> again with the same details sends a fresh confirmation email.</p>
+            <p className="mt-4 text-sm text-slate-600">Registered already? Enter your employee ID on the <a className="font-semibold underline" href="/register">registration page</a> and we will resend your email.</p>
           </>
         ) : !res ? (
           <div className="mx-auto max-w-xs space-y-3 py-6"><div className="skeleton mx-auto h-24 w-24 rounded-full" /><div className="skeleton h-5 rounded" /><div className="skeleton h-4 rounded" /></div>
@@ -129,14 +129,17 @@ export function Confirm() {
             <GiftOpen />
             <h2 className="font-display mt-2 text-3xl font-semibold text-navy-900">{res.status === 'confirmed' ? `You're in the draw, ${res.name}` : `Already confirmed, ${res.name}`}</h2>
             <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-slate-600">
-              Your email is confirmed. {res.event.assignment_release_at ? <>On <strong className="text-navy-900">{fmtDateTime(res.event.assignment_release_at)}</strong> you will get an email with the colleague you are buying for.</> : 'You will get an email with the colleague you are buying for.'}
+              Your email is confirmed. {res.event.assignment_release_at ? <>On <strong className="text-navy-900">{fmtDateTime(res.event.assignment_release_at)}</strong> your Golden Gift unlocks: the colleague you are buying for.</> : 'After the draw your Golden Gift unlocks: the colleague you are buying for.'} We will email you when it is ready.
             </p>
             <dl className="mx-auto mt-6 grid max-w-sm grid-cols-2 gap-3 text-left text-sm">
               {[['Gift exchange', fmtDate(res.event.event_date)], ['Budget', res.event.gift_budget], ['Venue', res.event.venue]].filter(([, v]) => v && v !== '-').map(([k, v]) => (
                 <div key={k} className="rounded-xl border border-paper-200 bg-paper p-3"><dt className="text-xs text-slate-500">{k}</dt><dd className="font-semibold text-navy-900">{v}</dd></div>
               ))}
             </dl>
-            {res.event.event_date && <div className="mt-6 flex justify-center"><CalendarLink /></div>}
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <a href="/santa" className="inline-flex items-center rounded-xl bg-holly-600 px-6 py-3 font-semibold text-white transition hover:bg-holly-700">Open my Secret Santa page</a>
+              {res.event.event_date && <CalendarLink />}
+            </div>
           </>
         )}
       </Panel>

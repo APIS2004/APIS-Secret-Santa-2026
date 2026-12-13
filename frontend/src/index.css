@@ -80,6 +80,36 @@ body { @apply bg-paper text-ink antialiased; font-feature-settings: "ss01", "tnu
 .live-dot { animation: pulse-ring 1.6s ease-out infinite; }
 .skeleton { background: linear-gradient(90deg, #f1e9da 25%, #f8f2e6 37%, #f1e9da 63%); background-size: 400% 100%; animation: shimmer 1.4s ease infinite; }
 
+/* Buzzy */
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes shadow { 0%, 100% { transform: scaleX(1); opacity: .12; } 50% { transform: scaleX(.85); opacity: .08; } }
+@keyframes wave-arm { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-18deg); } }
+@keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes drift-z { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(6px, -10px); opacity: 0; } }
+@keyframes hop { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-10px); } }
+.buzzy-float { animation: float 2.4s ease-in-out infinite; }
+.buzzy-cheer .buzzy-float { animation: hop .9s ease-in-out infinite; }
+.buzzy-sleep .buzzy-float { animation-duration: 4s; }
+.buzzy-shadow { transform-origin: 50% 50%; transform-box: fill-box; animation: shadow 2.4s ease-in-out infinite; }
+.buzzy-arm { transform-origin: 0% 100%; transform-box: fill-box; animation: wave-arm .8s ease-in-out infinite; }
+.buzzy-eyes { transform-origin: 50% 50%; transform-box: fill-box; animation: blink 4s ease-in-out infinite; }
+.buzzy-z { animation: drift-z 2s ease-out infinite; }
+
+/* Golden Gift reveal */
+@keyframes gift-shake { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-4deg); } 40% { transform: rotate(4deg); } 60% { transform: rotate(-2deg); } 80% { transform: rotate(2deg); } }
+@keyframes lid-off { to { transform: translate(-40px, -90px) rotate(-35deg); opacity: 0; } }
+@keyframes glow { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+@keyframes card-up { from { opacity: 0; transform: translateY(40px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes rays { to { transform: rotate(360deg); } }
+.gift-idle { transform-origin: 50% 100%; animation: gift-shake 2.6s ease-in-out infinite; }
+.gift-opening .gg-lid { animation: lid-off .7s cubic-bezier(.5, 0, .7, .4) forwards; }
+.gift-opening .gg-glow { animation: glow .6s ease-out .3s both; }
+.gg-rays { transform-origin: 50% 50%; transform-box: fill-box; animation: rays 18s linear infinite; }
+.card-up { animation: card-up .7s cubic-bezier(.2, .8, .2, 1) both; }
+
+/* Pause decoration when the tab is not visible (saves battery and CPU). */
+.tab-hidden *, .tab-hidden *::before, .tab-hidden *::after { animation-play-state: paused !important; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
   .bee-flight { display: none; }

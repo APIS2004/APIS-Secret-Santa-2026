@@ -9,10 +9,13 @@ import EventSettings from './admin/EventSettings'
 import Login from './admin/Login'
 import { Poster } from './admin/Automation'
 import { Account, Audit, Feedback, Users } from './admin/Misc'
+import { Announcements, Gifts, Readiness } from './admin/Operations'
 import Participants from './admin/Participants'
 import Registrations from './admin/Registrations'
 import { Confirm, FeedbackPage } from './employee/EmployeePages'
-import Register from './employee/Register'
+import Join from './employee/Join'
+import MyPage, { OpenLink } from './employee/MyPage'
+import Welcome from './employee/Welcome'
 
 function AdminApp() {
   return (
@@ -22,6 +25,9 @@ function AdminApp() {
         <Route path="poster" element={<Poster />} />
         <Route element={<AdminLayout />}>
           <Route index element={<Dashboard />} />
+          <Route path="readiness" element={<Readiness />} />
+          <Route path="gifts" element={<Gifts />} />
+          <Route path="announcements" element={<Announcements />} />
           <Route path="event" element={<EventSettings />} />
           <Route path="employees" element={<Employees />} />
           <Route path="registrations" element={<Registrations />} />
@@ -42,12 +48,14 @@ function AdminApp() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Register />} />
-      <Route path="/register" element={<Register />} />
+      <Route path="/" element={<Welcome />} />
+      <Route path="/register" element={<Join />} />
+      <Route path="/santa" element={<MyPage />} />
+      <Route path="/santa/open" element={<OpenLink />} />
       <Route path="/confirm" element={<Confirm />} />
       <Route path="/feedback" element={<FeedbackPage />} />
       <Route path="/admin/*" element={<AdminApp />} />
-      <Route path="*" element={<Navigate to="/register" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

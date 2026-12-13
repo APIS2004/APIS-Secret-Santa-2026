@@ -39,3 +39,21 @@ def test_forwarded_header_cannot_dodge_login_limit(client):
                         headers={"x-forwarded-for": f"10.0.0.{i}"})
         codes.append(r.status_code)
     assert 429 in codes  # a fresh fake address per request does not reset the limit
+
+
+def test_backup_script_makes_a_verified_copy(client, tmp_path):
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location("backup_db", Path(__file__).resolve().parents[1] / "scripts" / "backup_db.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    with SessionLocal() as db:
+        db.add(Event(name="Backup check"))
+        db.commit()
+    out = mod.backup(tmp_path, keep=2)
+    import sqlite3
+    with sqlite3.connect(out) as c:
+        assert c.execute("select name from events").fetchone()[0] == "Backup check"
+    labelled = mod.backup(tmp_path, keep=2, label="before-draw")
+    assert labelled.name.endswith("-before-draw.db") and labelled.exists()

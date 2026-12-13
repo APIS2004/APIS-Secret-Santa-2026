@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { api, download, fmtDateTime } from '../api'
-import { Alert, Button, Card, Empty, PageHeader, Spinner, Stat, Table, td, useConfirm } from '../components/ui'
+import { Alert, Button, Card, Empty, Field, inputCls, PageHeader, Spinner, Stat, Table, td, useConfirm } from '../components/ui'
 import { useFlash, useLoad } from '../hooks'
 import type { AssignmentValidation } from '../types'
 import { useAdmin } from './AdminContext'
@@ -16,6 +16,15 @@ export default function Assignments() {
   const [preview, setPreview] = useState<PreviewRow[] | null>(null)
   const flash = useFlash()
   const { ask, dialog } = useConfirm()
+  const reason = useRef('')
+  const reasonBox = (what: string) => (
+    <div className="space-y-3">
+      <p>{what} Your name and the reason are recorded in the audit log.</p>
+      <Field label="Why do you need it?" hint="At least 10 characters, for example: Riya cannot find her match email.">
+        <textarea className={inputCls} rows={2} maxLength={300} onChange={(e) => { reason.current = e.target.value }} />
+      </Field>
+    </div>
+  )
   if (!event) return <Empty>Create an event first.</Empty>
   if (loading && !v) return <Spinner />
 
@@ -86,14 +95,14 @@ export default function Assignments() {
 
       <Card title="Confidential mapping" actions={can.viewAssignments && v?.version ? (
         <>
-          {!preview && <Button variant="secondary" onClick={() => ask('View confidential mapping', 'Viewing the full mapping is recorded in the audit log with your name.', async () => {
-            const r = await api<{ items: PreviewRow[] }>(`/events/${event.id}/assignments/preview`)
+          {!preview && <Button variant="secondary" onClick={() => { reason.current = ''; ask('View confidential mapping', reasonBox('This shows who gives to whom.'), async () => {
+            const r = await api<{ items: PreviewRow[] }>(`/events/${event.id}/assignments/preview?reason=${encodeURIComponent(reason.current)}`)
             setPreview(r.items)
-          }, 'View mapping')}>View mapping</Button>}
+          }, 'View mapping') }}>View mapping</Button>}
           {preview && <Button variant="secondary" onClick={() => setPreview(null)}>Hide</Button>}
-          <Button variant="secondary" onClick={() => ask('Export confidential report', 'For the event-day manual fallback only. The export is audited. Store it securely and delete it after the event.', async () => {
-            await download(`/events/${event.id}/assignments/export`)
-          }, 'Export')}>Export (fallback)</Button>
+          <Button variant="secondary" onClick={() => { reason.current = ''; ask('Export confidential report', reasonBox('For the event-day manual fallback only. Store the file securely and delete it after the event.'), async () => {
+            await download(`/events/${event.id}/assignments/export?reason=${encodeURIComponent(reason.current)}`)
+          }, 'Export') }}>Export (fallback)</Button>
         </>
       ) : undefined}>
         {!can.viewAssignments ? (

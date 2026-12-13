@@ -82,39 +82,59 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
   await expect(page.getByAltText('QR code for the registration form')).toBeVisible()
   await shot(page, '02-event-settings')
 
-  // Employees register through the shared link.
+  // HR imports the employee master: preview first, then save. Same columns as the real HO list.
+  const csv = ['Sr. no.,Employee Code,Employee Name,Department ,Designation,Category,Cadre,Grade,Email Id',
+    ...PEOPLE.map((p, i) => `${i + 1},${p.code},${p.name},${p.dept},Executive,HO,O,O5,${p === PEOPLE[2] ? '' : p.email}`)].join('\n')
+  await page.goto('/admin/employees')
+  await page.locator('input[type=file]').setInputFiles({ name: 'HO manpower list.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+  const preview = page.getByRole('dialog')
+  await expect(preview.getByText('Nothing is saved yet.')).toBeVisible()
+  await expect(preview.getByText('1 without an email.')).toBeVisible()
+  await shot(page, '03-import-preview')
+  await preview.getByRole('button', { name: 'Import 3 employees' }).click()
+  await expect(page.getByText('Import saved: 3 added')).toBeVisible()
+
+  // The welcome page.
+  const welcome = await browser.newPage()
+  await welcome.goto('/')
+  await expect(welcome.getByRole('heading', { name: 'Join in two minutes' })).toBeVisible()
+  await shot(welcome, '04-welcome')
+  await welcome.close()
+
+  // Employees register in four steps; details come from the master.
   for (const p of PEOPLE) {
     const ctx = await browser.newContext()
     const e = await ctx.newPage()
     await e.goto('/register')
-    await e.getByLabel('Employee ID').fill(p.code)
-    await e.getByLabel('Full name').fill(p.name)
-    await e.getByLabel('Work email').fill(p.email)
-    await e.getByRole('combobox', { name: /^Department/ }).selectOption(p.dept)
+    await e.getByLabel('Employee ID').fill(p.code.toLowerCase())
+    if (p === PEOPLE[0]) await shot(e, '05-join-find')
+    await e.getByRole('button', { name: 'Find me' }).click()
+    await expect(e.getByText(p.name, { exact: true })).toBeVisible()
+    if (p === PEOPLE[2]) await e.getByLabel('Your email address').fill(p.email)
+    if (p === PEOPLE[0]) await shot(e, '06-join-is-this-you')
+    await e.getByRole('button', { name: 'Yes, that is me' }).click()
     await e.getByRole('button', { name: 'Books' }).click()
     await e.getByLabel('Please avoid').fill('No chocolate please')
     if (p === PEOPLE[0]) {
       await e.getByLabel('Photo of a gift idea').setInputFiles({ name: 'idea.png', mimeType: 'image/png', buffer: PNG })
       await expect(e.getByText('Looks good.')).toBeVisible()
+      await shot(e, '07-join-hints')
     }
+    await e.getByRole('button', { name: 'Next', exact: true }).click()
     await e.getByRole('checkbox').check()
-    if (p === PEOPLE[0]) await shot(e, '03-register-form')
-    await e.getByRole('button', { name: 'Register', exact: true }).click()
-    await expect(e.getByRole('heading', { name: "You're on the list" })).toBeVisible()
-    if (p === PEOPLE[0]) await shot(e, '04-register-done')
+    if (p === PEOPLE[0]) await shot(e, '08-join-rules')
+    await e.getByRole('button', { name: 'Count me in' }).click()
+    await expect(e.getByRole('heading', { name: /Nearly there/ })).toBeVisible()
+    if (p === PEOPLE[0]) await shot(e, '09-join-done')
     await ctx.close()
   }
 
-  // Registering twice does not create a duplicate.
+  // Coming back does not create a duplicate: it offers the personal link instead.
   const dup = await browser.newPage()
   await dup.goto('/register')
-  await dup.getByLabel('Employee ID').fill(PEOPLE[0].code.toLowerCase())
-  await dup.getByLabel('Full name').fill(PEOPLE[0].name)
-  await dup.getByLabel('Work email').fill(PEOPLE[0].email.toUpperCase())
-  await dup.getByRole('combobox', { name: /^Department/ }).selectOption(PEOPLE[0].dept)
-  await dup.getByRole('checkbox').check()
-  await dup.getByRole('button', { name: 'Register', exact: true }).click()
-  await expect(dup.getByRole('heading', { name: "You're already registered" })).toBeVisible()
+  await dup.getByLabel('Employee ID').fill(PEOPLE[0].code)
+  await dup.getByRole('button', { name: 'Find me' }).click()
+  await expect(dup.getByText(/you are already registered/)).toBeVisible()
   await dup.close()
 
   // HR sees everyone live, waiting for confirmation, with the photo.
@@ -123,13 +143,13 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
   await expect(page.getByText('Waiting')).toHaveCount(3)
   await page.getByRole('row', { name: new RegExp(PEOPLE[0].name) }).getByRole('button', { name: /Open/ }).click()
   await expect(page.getByRole('dialog').getByAltText(`Gift idea from ${PEOPLE[0].name}`)).toBeVisible()
-  await shot(page, '05-registration-detail')
+  await shot(page, '10-registration-detail')
   await page.keyboard.press('Escape')
 
-  // Each employee confirms from their email.
+  // Each employee confirms from their email, which also opens their personal page (kept open for later).
+  const santa: Record<string, Page> = {}
   for (const p of PEOPLE) {
-    const text = await mail(`registration_received_`)
-    expect(text).toContain('Confirm my registration')
+    await mail('registration_received_')
     const files = fs.readdirSync(OUTBOX).filter((n) => n.startsWith('registration_received_'))
     const own = files.map((f) => decode(fs.readFileSync(path.join(OUTBOX, f), 'utf8'))).find((t) => t.includes(`To: ${p.email}`))
     expect(own, `confirmation email for ${p.email}`).toBeTruthy()
@@ -137,11 +157,26 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
     const e = await ctx.newPage()
     await e.goto(`/confirm?token=${tokenIn(own!)}`)
     await expect(e.getByRole('heading', { name: /You're in the draw/ })).toBeVisible()
-    if (p === PEOPLE[0]) await shot(e, '06-confirmed')
-    await ctx.close()
+    await e.getByRole('link', { name: 'Open my Secret Santa page' }).click()
+    await expect(e.getByRole('heading', { name: 'The waiting room' })).toBeVisible()
+    if (p === PEOPLE[0]) await shot(e, '11-waiting-room')
+    santa[p.code] = e
   }
   await page.reload()
   await expect(page.getByText('Confirmed')).toHaveCount(3)
+
+  // HR posts an announcement; it appears on the personal page.
+  await page.goto('/admin/announcements')
+  await page.getByLabel('Headline').fill('Gift desk opens on 22 December')
+  await page.getByRole('button', { name: 'Publish' }).click()
+  await expect(page.getByText('Published.')).toBeVisible()
+  await santa[PEOPLE[1].code].reload()
+  await expect(santa[PEOPLE[1].code].getByText('Gift desk opens on 22 December')).toBeVisible()
+
+  // The readiness checklist is ready to use.
+  await page.goto('/admin/readiness')
+  await expect(page.getByText('Generate the draw (HR admin 1)')).toBeVisible()
+  await shot(page, '12-readiness')
 
   // HR closes registration and runs the draw.
   await page.goto('/admin/event')
@@ -181,7 +216,25 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
   await page.getByRole('button', { name: 'Release', exact: true }).click()
   await confirmDialog(page, 'Release now')
   await expect(page.getByText(/Released\. 3 emails queued\./)).toBeVisible()
-  await shot(page, '07-assignments-released')
+  await shot(page, '12b-assignments-released')
+
+  // The Golden Gift: tap to open, see exactly one colleague, mark the gift ready.
+  const g = santa[PEOPLE[0].code]
+  await g.reload()
+  await expect(g.getByRole('heading', { name: 'Your Golden Gift' })).toBeVisible()
+  await shot(g, '13-golden-gift-closed')
+  await g.getByRole('button', { name: 'Open my Golden Gift' }).click()
+  await expect(g.getByText('You are the Secret Santa for')).toBeVisible()
+  const shown = (await g.getByRole('heading', { level: 2 }).first().textContent())?.trim()
+  expect(PEOPLE.filter((q) => q !== PEOPLE[0]).map((q) => q.name)).toContain(shown)
+  await shot(g, '14-golden-gift-open')
+  await g.getByRole('button', { name: 'My gift is ready' }).click()
+  await expect(g.getByRole('heading', { name: 'Gift ready. Well done!' })).toBeVisible()
+  await page.goto('/admin/gifts')
+  await expect(page.getByText('Ready', { exact: true })).toHaveCount(1)
+  await page.getByRole('row', { name: new RegExp(PEOPLE[1].name) }).getByRole('button', { name: 'Mark received' }).click()
+  await expect(page.getByRole('row', { name: new RegExp(PEOPLE[1].name) }).getByText(/^Received /)).toBeVisible()
+  await shot(page, '15-gift-register')
 
   // Every participant gets exactly one assignment email naming someone else, with their hints.
   const recipients = new Set<string>()
@@ -205,13 +258,13 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
   // The dashboard reflects it all.
   await page.goto('/admin')
   await expect(page.getByText('Released').first()).toBeVisible()
-  await shot(page, '09-dashboard-released')
+  await shot(page, '16-dashboard-released')
 })
 
 test('pages work on a phone and pass basic accessibility checks', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const page = await ctx.newPage()
-  for (const [url, name] of [['/', 'home'], ['/register', 'register'], ['/admin/login', 'login']] as const) {
+  for (const [url, name] of [['/', 'home'], ['/register', 'register'], ['/santa', 'my-page'], ['/admin/login', 'login']] as const) {
     await page.goto(url)
     await page.waitForLoadState('networkidle')
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)

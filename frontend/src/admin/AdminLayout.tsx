@@ -6,14 +6,21 @@ import { Logo } from '../components/festive'
 
 const nav = [
   { to: '/admin', label: 'Dashboard', end: true },
+  { to: '/admin/readiness', label: 'Event Readiness' },
+  { group: 'Set up' },
   { to: '/admin/event', label: 'Event Settings' },
   { to: '/admin/employees', label: 'Employees' },
+  { group: 'People' },
   { to: '/admin/registrations', label: 'Registrations' },
   { to: '/admin/participants', label: 'Participant Approval' },
+  { group: 'The draw' },
   { to: '/admin/assignments', label: 'Allocation & Release' },
   { to: '/admin/emails', label: 'Email Automailer' },
+  { group: 'Christmas' },
+  { to: '/admin/gifts', label: 'Gift Register' },
+  { to: '/admin/announcements', label: 'Announcements' },
   { to: '/admin/feedback', label: 'Feedback' },
-]
+] as ({ to: string; label: string; end?: boolean } | { group: string })[]
 const superNav = [
   { to: '/admin/users', label: 'HR Users' },
   { to: '/admin/audit', label: 'Audit Log' },
@@ -43,7 +50,9 @@ export default function AdminLayout() {
             </div>
           </div>
           <nav className="flex-1 space-y-1 overflow-y-auto p-3" onClick={() => setOpen(false)}>
-            {nav.map((n) => <NavLink key={n.to} to={n.to} end={n.end} className={link}>{n.label}</NavLink>)}
+            {nav.map((n) => ('group' in n
+              ? <div key={n.group} className="px-3 pb-1 pt-4 text-xs uppercase tracking-wide text-navy-100/70">{n.group}</div>
+              : <NavLink key={n.to} to={n.to} end={n.end} className={link}>{n.label}</NavLink>))}
             {can.superAdmin && (
               <>
                 <div className="px-3 pb-1 pt-4 text-xs uppercase tracking-wide text-navy-100/70">Administration</div>

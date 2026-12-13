@@ -6,7 +6,11 @@ import type { Employee } from '../types'
 import { useAdmin } from './AdminContext'
 
 interface ListResp { items: Employee[]; total: number; facets: { departments: string[]; locations: string[]; statuses: string[] } }
-interface ImportResp { created: number; updated: number; unchanged: number; skipped: number; errors: string[]; columns: Record<string, string> }
+interface ImportResp {
+  created: number; updated: number; unchanged: number; skipped: number; total_rows: number; errors: string[]
+  columns: Record<string, string>; defaults_applied: Record<string, string>; missing_email: string[]; personal_email: string[]
+  departments: Record<string, number>; committed: boolean
+}
 
 const emptyEmp = { employee_code: '', name: '', email: '', department: '', designation: '', location: 'Head Office', reporting_manager: '', employment_status: 'Active' }
 
@@ -26,18 +30,23 @@ export default function Employees() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [importing, setImporting] = useState(false)
   const [result, setResult] = useState<ImportResp | null>(null)
+  const [pending, setPending] = useState<{ file: File; preview: ImportResp } | null>(null)
+  const [defaults, setDefaults] = useState({ location: 'Head Office', status: 'Active' })
   const flash = useFlash()
   const [editing, setEditing] = useState<(typeof emptyEmp & { id?: number }) | null>(null)
   const [saving, setSaving] = useState(false)
 
-  async function upload(f: File) {
+  async function upload(f: File, commit = false) {
     setImporting(true)
     setResult(null)
     const form = new FormData()
     form.append('file', f)
+    form.append('commit', String(commit))
+    form.append('default_location', defaults.location)
+    form.append('default_status', defaults.status)
     try {
-      setResult(await api<ImportResp>('/employees/import', { form }))
-      await reload()
+      const r = await api<ImportResp>('/employees/import', { form })
+      if (commit) { setPending(null); setResult(r); await reload() } else setPending({ file: f, preview: r })
     } catch (e) {
       flash.fail(e)
     } finally {
@@ -82,7 +91,7 @@ export default function Employees() {
       {result && (
         <div className="mb-4">
           <Alert tone={result.errors.length ? 'warning' : 'success'}>
-            Import finished: {result.created} added, {result.updated} updated, {result.unchanged} unchanged, {result.skipped} skipped.
+            Import saved: {result.created} added, {result.updated} updated, {result.unchanged} unchanged, {result.skipped} skipped.
             <div className="mt-1 text-xs">Columns used: {Object.entries(result.columns).map(([k, v]) => `${humanize(k)} ← "${v}"`).join(', ')}</div>
             {result.errors.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs">{result.errors.slice(0, 20).map((e) => <li key={e}>{e}</li>)}</ul>}
           </Alert>
@@ -112,7 +121,7 @@ export default function Employees() {
               <tr key={e.id} className="hover:bg-paper">
                 <td className={td}>{e.employee_code}</td>
                 <td className={`${td} font-medium`}>{e.name}</td>
-                <td className={td}>{e.email ?? <span className="text-holly-600">missing</span>}</td>
+                <td className={td}>{e.email ? <>{e.email}{e.email_source === 'employee' && <span className="ml-1" title="Typed by the employee because the master had no email. Check it and save to confirm."><Badge tone="orange">check</Badge></span>}</> : <span className="text-holly-600">missing</span>}</td>
                 <td className={td}>{e.department}</td>
                 <td className={td}>{e.location}</td>
                 <td className={td}>{e.employment_status}</td>
@@ -128,6 +137,35 @@ export default function Employees() {
         )}
       </Card>
       <p className="mt-4 text-xs text-slate-500">Import accepts .csv or .xlsx with a header row. Recognised columns include Employee ID, Employee Name, Official Email, Department, Designation, Location, Reporting Manager and Employment Status. Rows are matched by employee code.</p>
+
+      <Modal open={!!pending} title="Check the import before saving" onClose={() => setPending(null)}>
+        {pending && (() => {
+          const p = pending.preview
+          return (
+            <div className="space-y-4 text-sm">
+              <p className="text-slate-600">Nothing is saved yet. <strong className="text-navy-900">{pending.file.name}</strong> has {p.total_rows} employees: {p.created} new, {p.updated} changed, {p.unchanged} unchanged{p.skipped ? `, ${p.skipped} skipped` : ''}.</p>
+              <div className="rounded-xl border border-paper-200 bg-paper p-3 text-xs">
+                <p className="font-semibold text-navy-900">Columns found</p>
+                <p className="mt-1 text-slate-600">{Object.entries(p.columns).map(([k, v]) => `${humanize(k)} ← "${v}"`).join(' · ')}</p>
+                {Object.keys(p.defaults_applied).length > 0 && <p className="mt-2 text-slate-600">The file has no {Object.keys(p.defaults_applied).map(humanize).join(' or ').toLowerCase()} column, so every row gets: {Object.entries(p.defaults_applied).map(([k, v]) => `${humanize(k)} = ${v}`).join(', ')}.</p>}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Location for every row (if no column)"><input className={inputCls} value={defaults.location} onChange={(e) => setDefaults({ ...defaults, location: e.target.value })} /></Field>
+                <Field label="Status for every row (if no column)"><input className={inputCls} value={defaults.status} onChange={(e) => setDefaults({ ...defaults, status: e.target.value })} /></Field>
+              </div>
+              {p.missing_email.length > 0 && <Alert tone="warning"><strong>{p.missing_email.length} without an email.</strong> They can still register and type an email; you will see it flagged "check". Or add the email here later.<details className="mt-1 text-xs"><summary className="cursor-pointer">Show</summary>{p.missing_email.join(', ')}</details></Alert>}
+              {p.personal_email.length > 0 && <Alert tone="info"><strong>{p.personal_email.length} with a personal (non-company) email.</strong> Emails will go there.<details className="mt-1 text-xs"><summary className="cursor-pointer">Show</summary>{p.personal_email.join(', ')}</details></Alert>}
+              {p.errors.length > 0 && <Alert tone="error"><ul className="list-disc pl-5 text-xs">{p.errors.slice(0, 20).map((e) => <li key={e}>{e}</li>)}</ul></Alert>}
+              <p className="text-xs text-slate-500">{Object.keys(p.departments).length} departments: {Object.entries(p.departments).sort((a, b) => b[1] - a[1]).map(([d, n]) => `${d} (${n})`).join(', ')}</p>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="secondary" onClick={() => upload(pending.file, false)} busy={importing}>Recheck with these values</Button>
+                <Button variant="secondary" onClick={() => setPending(null)}>Cancel</Button>
+                <Button onClick={() => upload(pending.file, true)} busy={importing}>Import {p.total_rows} employees</Button>
+              </div>
+            </div>
+          )
+        })()}
+      </Modal>
 
       <Modal open={!!editing} title={editing?.id ? 'Edit employee' : 'Add employee'} onClose={() => setEditing(null)}>
         {editing && (

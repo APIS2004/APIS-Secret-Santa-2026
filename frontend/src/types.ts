@@ -59,6 +59,7 @@ export interface Employee {
   location: string | null
   reporting_manager: string | null
   employment_status: string | null
+  email_source: 'master' | 'employee'
   eligible: boolean
   ineligible_reasons: string[]
   registration_status: string | null
