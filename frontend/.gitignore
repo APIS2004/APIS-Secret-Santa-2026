@@ -25,3 +25,5 @@ dist-ssr
 e2e/.outbox/
 test-results/
 playwright-report/
+demo/.outbox/
+demo-results/
