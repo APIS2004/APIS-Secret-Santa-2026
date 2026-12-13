@@ -140,7 +140,7 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
   // HR sees everyone live, waiting for confirmation, with the photo.
   await page.goto('/admin/registrations')
   for (const p of PEOPLE) await expect(page.getByRole('cell', { name: p.name })).toBeVisible()
-  await expect(page.getByText('Waiting')).toHaveCount(3)
+  await expect(page.getByRole('cell', { name: 'Waiting', exact: true })).toHaveCount(3)
   await page.getByRole('row', { name: new RegExp(PEOPLE[0].name) }).getByRole('button', { name: /Open/ }).click()
   await expect(page.getByRole('dialog').getByAltText(`Gift idea from ${PEOPLE[0].name}`)).toBeVisible()
   await shot(page, '10-registration-detail')
@@ -163,7 +163,7 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
     santa[p.code] = e
   }
   await page.reload()
-  await expect(page.getByText('Confirmed')).toHaveCount(3)
+  await expect(page.getByRole('cell', { name: 'Confirmed', exact: true })).toHaveCount(3)
 
   // HR posts an announcement; it appears on the personal page.
   await page.goto('/admin/announcements')
