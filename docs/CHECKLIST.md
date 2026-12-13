@@ -1,6 +1,6 @@
 # Release 1 Implementation Checklist
 
-Branch: `release-1`. An item is done only when a test covers it. "Backend test" = pytest; "browser test" = Playwright in CI.
+Branch: `release-1`. An item is done only when a test covers it. "Backend test" = pytest (passing locally). "Browser test" = Playwright, which runs only in GitHub Actions: **written but not yet run** until `release-1` is pushed. Items that depend on a browser test alone stay unticked until that run passes.
 
 ## Foundation
 - [x] Restore the 9 Dec event system (employees, events, registration, draw, Gmail queue, audit) (backend tests)
@@ -17,14 +17,14 @@ Branch: `release-1`. An item is done only when a test covers it. "Backend test" 
 - [x] Confirmation always goes to the master email; someone cannot redirect a colleague's (backend test)
 
 ## Employee experience
-- [x] Welcome page with timeline, rules and Buzzy (browser test, screenshot)
+- [ ] Welcome page with timeline, rules and Buzzy (browser test, pending first CI run)
 - [x] Four-step registration: find by employee ID, confirm details from master, gift hints with photo, rules (backend + browser tests)
 - [x] Employees missing an email in the master can give one; flagged for HR (backend test)
 - [x] Personal page from the emailed link: journey, waiting room, wishes editable until release, withdraw (backend + browser tests)
-- [x] Golden Gift reveal with skip; reduced motion opens directly (browser test)
+- [ ] Golden Gift reveal with skip; reduced motion opens directly (browser test, pending first CI run; the API behind it is covered by backend tests)
 - [x] Gift ready button; announcements from HR (backend + browser tests)
 - [x] Lost link: request a fresh one by employee ID, at most one per 10 minutes (backend test)
-- [x] Feedback on the personal page after the event (backend)
+- [ ] Feedback on the personal page after the event (built; no test yet)
 
 ## HR command centre
 - [x] Employee import with preview before commit, defaults for missing columns, email warnings (backend + browser tests; real HO file checked: 94 rows, 0 errors)
