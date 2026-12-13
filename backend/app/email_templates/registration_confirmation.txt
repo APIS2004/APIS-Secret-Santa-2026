@@ -1,0 +1,14 @@
+Hello {{ name }},
+
+You are registered for {{ event_name }}. Thank you for joining!
+
+You will receive your assignment by email{% if assignment_date %} around {{ assignment_date }}{% endif %}.
+
+If anything changes, reply to this email or contact the HR team.
+
+Open my Secret Santa page (personal link, please do not forward):
+{{ link }}
+
+Regards,
+APIS HR Team
+APIS India Limited

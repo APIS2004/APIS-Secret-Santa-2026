@@ -1,0 +1,26 @@
+# /etc/systemd/system/apis-santa.service
+# One process on purpose: SQLite has one writer and the background worker must run exactly once.
+# About 100 employees need far less than one process can serve.
+[Unit]
+Description=APIS Secret Santa
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=apis-santa
+Group=apis-santa
+WorkingDirectory=/opt/apis-santa/backend
+EnvironmentFile=/etc/apis-santa/santa.env
+Environment=FRONTEND_DIST=/opt/apis-santa/frontend/dist
+ExecStartPre=/opt/apis-santa/venv/bin/python -m alembic upgrade head
+ExecStart=/opt/apis-santa/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/apis-santa /var/backups/apis-santa
+
+[Install]
+WantedBy=multi-user.target
