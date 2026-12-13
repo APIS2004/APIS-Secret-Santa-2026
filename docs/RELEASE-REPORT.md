@@ -86,3 +86,23 @@ Measured cold start on the test site: **27.7 s** for the first request after idl
 
 1. **Production host**: APIS internal server (ask IT for a server, a host name and an HTTPS certificate) or Render Starter at $7 a month.
 2. **Real emails**: approval before any mail goes to employees.
+
+## 11. Full audit, 14 December 2026 (commit 6c1236d)
+
+Method: every API route read for its permission check; the CI-built app run locally with 8 made-up employees and driven by hand at phone size (375 px) and desktop (1440 px) through join, waiting room, draw, Golden Gift, refresh, and all 14 HR pages; server log and browser console checked.
+
+| Area | Result |
+| --- | --- |
+| Every HR route requires sign-in and the right role; every employee route is tied to the signed-in employee (no IDs in URLs) | **PASS** |
+| Public endpoints rate-limited; lookup shows only a masked email | **PASS** |
+| Server log during the whole walkthrough | **PASS** (no errors) |
+| Golden Gift on a phone was below the first screen | **FAIL, fixed**: main card now first |
+| Join steps on a phone: form started 60% down the screen after every step | **FAIL, fixed**: shorter header, scroll to the form |
+| Golden Gift rays drew as one stray line | **FAIL, fixed** |
+| HR Email page wider than a phone screen | **FAIL, fixed** (and the same guard on every HR grid) |
+| Row actions (Edit, Open, Remove from draw) 16 px tall on touch screens | **FAIL, fixed**: 36 px tap area |
+| Confetti worker blocked by the security policy (console error) | **FAIL, fixed** |
+| Same "next step" shown twice on the dashboard | **FAIL, fixed** |
+| Golden Gift stays opened after refresh and shows only one's own match | **PASS** |
+| Backend tests | **PASS**, 65 |
+| Fixes above checked in a browser after the change | **NOT TESTED** until CI runs on the push |
