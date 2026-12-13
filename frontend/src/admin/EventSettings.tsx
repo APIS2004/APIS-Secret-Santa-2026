@@ -18,7 +18,7 @@ const ACTION_INFO: Record<string, { label: string; body: string; variant?: 'prim
 }
 
 const blank = {
-  name: 'APIS Secret Santa 2026', event_date: '2026-12-25', registration_start: '2026-12-10T10:00', registration_end: '2026-12-14T18:00', assignment_date: '2026-12-17',
+  name: 'APIS Secret Santa 2026', event_date: '2026-12-25', event_time: '', registration_start: '2026-12-10T10:00', registration_end: '2026-12-14T18:00', assignment_date: '2026-12-17',
   gift_budget: '', venue: '', instructions: '', eligible_locations: 'Head Office', active_statuses: 'Active',
   allow_mutual_pairs: false, avoid_same_department: false, require_separate_approver: true,
   allowed_email_domains: 'apisindia.com', departments: '', require_email_verification: true, require_master_match: false,
@@ -29,7 +29,7 @@ type Form = typeof blank
 
 function toForm(e: EventT): Form {
   return {
-    name: e.name, event_date: e.event_date ?? '', registration_start: toLocalInput(e.registration_start),
+    name: e.name, event_date: e.event_date ?? '', event_time: e.event_time ?? '', registration_start: toLocalInput(e.registration_start),
     registration_end: toLocalInput(e.registration_end), assignment_date: e.assignment_date ?? '', gift_budget: e.gift_budget ?? '',
     venue: e.venue ?? '', instructions: e.instructions ?? '', eligible_locations: e.eligible_locations, active_statuses: e.active_statuses,
     allow_mutual_pairs: e.allow_mutual_pairs, avoid_same_department: e.avoid_same_department, require_separate_approver: e.require_separate_approver,
@@ -42,7 +42,10 @@ function toForm(e: EventT): Form {
 
 export default function EventSettings() {
   const { event, refreshEvents, selectEvent, can } = useAdmin()
-  const [creating, setCreating] = useState(!event)
+  // 'New event' was clicked; with no event at all the page also shows the create form.
+  // Derived, so an event list that loads after the first render still shows the event.
+  const [newEvent, setNewEvent] = useState(false)
+  const creating = newEvent || !event
   const [form, setForm] = useState<Form>(event ? toForm(event) : blank)
   const [busy, setBusy] = useState(false)
   const flash = useFlash()
@@ -76,7 +79,7 @@ export default function EventSettings() {
         const created = await api<EventT>('/events', { body: payload })
         await refreshEvents()
         selectEvent(created.id)
-        setCreating(false)
+        setNewEvent(false)
         flash.ok('Event created.')
       } else {
         await api<EventT>(`/events/${event.id}`, { method: 'PUT', body: payload })
@@ -97,7 +100,7 @@ export default function EventSettings() {
       <PageHeader
         title={creating ? 'Create event' : 'Event settings'}
         subtitle={!creating && event ? <>Status: <Badge tone={statusTone(event.status)}>{humanize(event.status)}</Badge></> : 'Configure the Secret Santa event without changing code.'}
-        actions={can.write && !creating && <Button variant="secondary" onClick={() => { setCreating(true); setForm(blank) }}>New event</Button>}
+        actions={can.write && !creating && <Button variant="secondary" onClick={() => { setNewEvent(true); setForm(blank) }}>New event</Button>}
       />
       {flash.msg && <div className="mb-4"><Alert tone={flash.msg.tone}>{flash.msg.text}</Alert></div>}
 
@@ -114,7 +117,7 @@ export default function EventSettings() {
               </Button>
             ))}
           </div>
-          <p className="mt-3 text-xs text-slate-500">Participant approval, assignment generation and release have their own pages with validation checks.</p>
+          <p className="mt-3 text-xs text-muted">Participant approval, assignment generation and release have their own pages with validation checks.</p>
         </Card>
       )}
 
@@ -133,7 +136,7 @@ export default function EventSettings() {
             </Field>
             <Field label="Gift budget" hint="Shown in emails, e.g. Rs 300 to Rs 500 (pending HR approval)."><input className={inputCls} value={form.gift_budget} onChange={(e) => set('gift_budget', e.target.value)} /></Field>
             <Field label="Venue"><input className={inputCls} value={form.venue} onChange={(e) => set('venue', e.target.value)} /></Field>
-            <div />
+            <Field label="Exchange time" hint="Shown on the event-day page, for example 4:00 pm."><input className={inputCls} maxLength={40} value={form.event_time} onChange={(e) => set('event_time', e.target.value)} /></Field>
             <div className="md:col-span-2">
               <Field label="Instructions for employees"><textarea className={inputCls} rows={3} value={form.instructions} onChange={(e) => set('instructions', e.target.value)} /></Field>
             </div>
@@ -150,15 +153,15 @@ export default function EventSettings() {
             </Field>
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" className="mt-1" checked={form.allow_mutual_pairs} onChange={(e) => set('allow_mutual_pairs', e.target.checked)} />
-              <span><span className="font-medium">Allow mutual pairs</span><br /><span className="text-slate-500">If off, nobody is paired both ways (A gives to B and B gives to A). Needs at least 3 participants.</span></span>
+              <span><span className="font-medium">Allow mutual pairs</span><br /><span className="text-muted">If off, nobody is paired both ways (A gives to B and B gives to A). Needs at least 3 participants.</span></span>
             </label>
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" className="mt-1" checked={form.avoid_same_department} onChange={(e) => set('avoid_same_department', e.target.checked)} />
-              <span><span className="font-medium">Avoid same-department pairs</span><br /><span className="text-slate-500">Pending HR decision. Allocation fails if one department is more than half of participants.</span></span>
+              <span><span className="font-medium">Avoid same-department pairs</span><br /><span className="text-muted">Pending HR decision. Allocation fails if one department is more than half of participants.</span></span>
             </label>
             <label className="flex items-start gap-3 text-sm md:col-span-2">
               <input type="checkbox" className="mt-1" checked={form.require_separate_approver} onChange={(e) => set('require_separate_approver', e.target.checked)} />
-              <span><span className="font-medium">A second HR admin must approve the draw</span><br /><span className="text-slate-500">The person who generates the draw cannot approve it. Automatic release waits for this approval. Turn off only if a single HR admin runs the event.</span></span>
+              <span><span className="font-medium">A second HR admin must approve the draw</span><br /><span className="text-muted">The person who generates the draw cannot approve it. Automatic release waits for this approval. Turn off only if a single HR admin runs the event.</span></span>
             </label>
           </fieldset>
         </Card>
@@ -172,11 +175,11 @@ export default function EventSettings() {
             </Field>
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" className="mt-1" checked={form.require_email_verification} onChange={(e) => set('require_email_verification', e.target.checked)} />
-              <span><span className="font-medium">Require email confirmation</span><br /><span className="text-slate-500">Recommended. Only people who click the emailed link enter the draw, so nobody can sign up a colleague.</span></span>
+              <span><span className="font-medium">Require email confirmation</span><br /><span className="text-muted">Recommended. Only people who click the emailed link enter the draw, so nobody can sign up a colleague.</span></span>
             </label>
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" className="mt-1" checked={form.require_master_match} onChange={(e) => set('require_master_match', e.target.checked)} />
-              <span><span className="font-medium">Only employees in the imported HR master</span><br /><span className="text-slate-500">Turn on after importing the employee master to reject unknown employee IDs.</span></span>
+              <span><span className="font-medium">Only employees in the imported HR master</span><br /><span className="text-muted">Turn on after importing the employee master to reject unknown employee IDs.</span></span>
             </label>
           </fieldset>
         </Card>

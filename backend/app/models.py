@@ -151,6 +151,8 @@ class Event(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
     event_date: Mapped[date | None] = mapped_column(Date)
+    # Free text shown to employees on the day, e.g. "4:00 pm".
+    event_time: Mapped[str | None] = mapped_column(String(40))
     registration_start: Mapped[datetime | None] = mapped_column(TS)
     registration_end: Mapped[datetime | None] = mapped_column(TS)
     assignment_date: Mapped[date | None] = mapped_column(Date)
@@ -188,6 +190,9 @@ class Event(Base):
     assignments_approved_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id"))
     assignments_approved_at: Mapped[datetime | None] = mapped_column(TS)
     released_at: Mapped[datetime | None] = mapped_column(TS)
+    # After the exchange HR may let each employee see who their Secret Santa was. Off until HR turns it on.
+    santas_revealed_at: Mapped[datetime | None] = mapped_column(TS)
+    santas_revealed_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id"))
     participants_approved_at: Mapped[datetime | None] = mapped_column(TS)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)
@@ -343,6 +348,23 @@ class EventTask(Base):
     notes: Mapped[str | None] = mapped_column(Text)
     sort: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)
+
+
+class PairExclusion(Base):
+    """HR rule: these two employees must not be matched, in either direction (e.g. family, manager and report)."""
+    __tablename__ = "pair_exclusions"
+    __table_args__ = (
+        UniqueConstraint("event_id", "employee_low_id", "employee_high_id", name="uq_pair_exclusion"),
+        CheckConstraint("employee_low_id < employee_high_id", name="ck_pair_exclusion_order"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    employee_low_id: Mapped[int] = mapped_column(ForeignKey("employees.id"))
+    employee_high_id: Mapped[int] = mapped_column(ForeignKey("employees.id"))
+    reason: Mapped[str | None] = mapped_column(String(200))
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id"))
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
 
 
 class Announcement(Base):

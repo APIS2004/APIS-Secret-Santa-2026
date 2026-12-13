@@ -17,7 +17,11 @@ const PEOPLE = [
 // 8x8 red PNG.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGO4YGCAFTEMLQkA2ntMAeuWKpoAAAAASUVORK5CYII=', 'base64')
 
-const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/screens/${name}.png`, fullPage: true })
+// Let entry fades and number count-ups finish so screenshots show the settled page.
+const shot = async (page: Page, name: string) => {
+  await page.waitForTimeout(1200)
+  await page.screenshot({ path: `test-results/screens/${name}.png`, fullPage: true, animations: 'disabled' })
+}
 
 function ist(d: Date, dateOnly = false) {
   const s = new Date(d.getTime() + 330 * 60_000).toISOString()
@@ -140,7 +144,7 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
   // HR sees everyone live, waiting for confirmation, with the photo.
   await page.goto('/admin/registrations')
   for (const p of PEOPLE) await expect(page.getByRole('cell', { name: p.name })).toBeVisible()
-  await expect(page.getByText('Waiting')).toHaveCount(3)
+  await expect(page.getByRole('cell', { name: 'Waiting', exact: true })).toHaveCount(3)
   await page.getByRole('row', { name: new RegExp(PEOPLE[0].name) }).getByRole('button', { name: /Open/ }).click()
   await expect(page.getByRole('dialog').getByAltText(`Gift idea from ${PEOPLE[0].name}`)).toBeVisible()
   await shot(page, '10-registration-detail')
@@ -163,7 +167,7 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
     santa[p.code] = e
   }
   await page.reload()
-  await expect(page.getByText('Confirmed')).toHaveCount(3)
+  await expect(page.getByRole('cell', { name: 'Confirmed', exact: true })).toHaveCount(3)
 
   // HR posts an announcement; it appears on the personal page.
   await page.goto('/admin/announcements')
@@ -186,6 +190,15 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
   await page.getByRole('button', { name: 'Approve participants' }).click()
   await confirmDialog(page, 'Approve participants')
   await page.goto('/admin/assignments')
+  // "Do not pair" rules: HR can add and remove one. (With three people any rule would make the draw impossible.)
+  await page.getByLabel('First person').selectOption({ label: `${PEOPLE[1].name} (${PEOPLE[1].code}, ${PEOPLE[1].dept})` })
+  await page.getByLabel('Second person').selectOption({ label: `${PEOPLE[2].name} (${PEOPLE[2].code}, ${PEOPLE[2].dept})` })
+  await page.getByLabel('Reason (optional)').fill('Same family')
+  await page.getByRole('button', { name: 'Add rule' }).click()
+  await expect(page.getByText('Rule added.')).toBeVisible()
+  await shot(page, '12a-do-not-pair')
+  await page.getByRole('listitem').filter({ hasText: 'Same family' }).getByRole('button', { name: 'Remove' }).click()
+  await expect(page.getByText('No rules yet.')).toBeVisible()
   await page.getByRole('button', { name: 'Generate', exact: true }).click()
   await confirmDialog(page, 'Generate')
   await expect(page.getByText('Mapping is valid.')).toBeVisible()
@@ -235,6 +248,12 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
   await page.getByRole('row', { name: new RegExp(PEOPLE[1].name) }).getByRole('button', { name: 'Mark received' }).click()
   await expect(page.getByRole('row', { name: new RegExp(PEOPLE[1].name) }).getByText(/^Received /)).toBeVisible()
   await shot(page, '15-gift-register')
+  // Removing someone after the draw is offered, and refused here because only two would remain.
+  await page.getByRole('row', { name: new RegExp(PEOPLE[2].name) }).getByRole('button', { name: 'Remove from draw' }).click()
+  await page.getByRole('dialog').getByLabel('Reason').fill('Leaving the company before the exchange')
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove from draw', exact: true }).click()
+  await expect(page.getByRole('dialog').getByText(/Too few participants/)).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
 
   // Every participant gets exactly one assignment email naming someone else, with their hints.
   const recipients = new Set<string>()
@@ -259,6 +278,30 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
   await page.goto('/admin')
   await expect(page.getByText('Released').first()).toBeVisible()
   await shot(page, '16-dashboard-released')
+
+  // Gift exchange day: HR moves the date to today; the personal page turns into the event-day page.
+  const me2 = await (await page.request.get('/api/v1/auth/me')).json()
+  const upd = await page.request.put(`/api/v1/events/${(await (await page.request.get('/api/v1/events')).json())[0].id}`, {
+    headers: { 'x-csrf-token': me2.csrf_token }, data: { event_date: ist(new Date(), true), event_time: '4:00 pm' },
+  })
+  expect(upd.ok(), await upd.text()).toBeTruthy()
+  await g.reload()
+  await expect(g.getByRole('heading', { name: /Today is the day/ })).toBeVisible()
+  await expect(g.getByText('4:00 pm').first()).toBeVisible()
+  await shot(g, '17-event-day')
+
+  // After the exchange HR opens the reveal; each person sees only their own Santa, after a tap.
+  await page.goto('/admin/gifts')
+  await page.getByRole('button', { name: 'Reveal Secret Santas' }).click()
+  await confirmDialog(page, 'Reveal Secret Santas')
+  await expect(page.getByText(/^Revealed on /)).toBeVisible()
+  await g.reload()
+  await expect(g.getByRole('heading', { name: 'Who was your Secret Santa?' })).toBeVisible()
+  await g.getByRole('button', { name: 'Reveal my Secret Santa' }).click()
+  await expect(g.getByText('Your Secret Santa was')).toBeVisible()
+  const giver = (await g.getByRole('heading', { level: 2 }).nth(1).textContent())?.trim()
+  expect(PEOPLE.filter((q) => q !== PEOPLE[0]).map((q) => q.name)).toContain(giver)
+  await shot(g, '18-santa-reveal')
 })
 
 test('pages work on a phone and pass basic accessibility checks', async ({ browser }) => {
@@ -272,7 +315,8 @@ test('pages work on a phone and pass basic accessibility checks', async ({ brows
     const unlabeled = await page.evaluate(() => Array.from(document.querySelectorAll('input:not([type=hidden]):not([tabindex="-1"]), select, textarea'))
       .filter((el) => !(el as HTMLInputElement).labels?.length && !el.getAttribute('aria-label')).length)
     expect(unlabeled, `${url} has unlabelled fields`).toBe(0)
-    await page.screenshot({ path: `test-results/screens/mobile-${name}.png`, fullPage: true })
+    await page.waitForTimeout(1200)
+    await page.screenshot({ path: `test-results/screens/mobile-${name}.png`, fullPage: true, animations: 'disabled' })
   }
   await ctx.close()
 })

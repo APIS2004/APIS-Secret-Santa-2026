@@ -81,7 +81,7 @@ export function Users() {
           </Table>
         )}
       </Card>
-      <p className="mt-3 text-xs text-slate-500">Roles: Super Admin (everything), HR Admin (run the event), HR Viewer (dashboards only). Viewing the confidential mapping needs the separate permission.</p>
+      <p className="mt-3 text-xs text-muted">Roles: Super Admin (everything), HR Admin (run the event), HR Viewer (dashboards only). Viewing the confidential mapping needs the separate permission.</p>
       <Modal open={!!form} title={form?.id ? 'Edit user' : 'Add user'} onClose={() => setForm(null)}>
         {form && (
           <form onSubmit={save} className="space-y-3">
@@ -126,7 +126,7 @@ export function Audit() {
                 <td className={td}>{a.actor ?? a.actor_type}</td>
                 <td className={`${td} font-mono text-xs`}>{a.action}</td>
                 <td className={td}>{a.entity ? `${a.entity} #${a.entity_id}` : '-'}</td>
-                <td className="max-w-md px-3 py-2.5 font-mono text-xs text-slate-600">{a.details ? JSON.stringify(a.details) : ''}</td>
+                <td className="max-w-md px-3 py-2.5 font-mono text-xs text-muted">{a.details ? JSON.stringify(a.details) : ''}</td>
                 <td className={td}>{a.ip}</td>
               </tr>
             ))}

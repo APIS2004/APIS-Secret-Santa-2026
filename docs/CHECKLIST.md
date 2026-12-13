@@ -25,6 +25,8 @@ Branch: `release-1`. An item is done only when a test covers it. "Backend test" 
 - [x] Gift ready button; announcements from HR (backend + browser tests)
 - [x] Lost link: request a fresh one by employee ID, at most one per 10 minutes (backend test)
 - [ ] Feedback on the personal page after the event (built; no test yet)
+- [x] Event-day page: time, venue and a gift checklist on the exchange day (backend test; browser test pending CI)
+- [x] Secret Santa reveal, controlled by HR, only from the exchange day, each person sees only their own Santa (backend test; browser test pending CI)
 
 ## HR command centre
 - [x] Employee import with preview before commit, defaults for missing columns, email warnings (backend + browser tests; real HO file checked: 94 rows, 0 errors)
@@ -32,7 +34,8 @@ Branch: `release-1`. An item is done only when a test covers it. "Backend test" 
 - [x] Gift register with "received at desk" (backend + browser tests)
 - [x] Announcements (backend + browser tests)
 - [ ] Unknown email status and reconciliation (Release 2)
-- [ ] Withdrawal after the draw with targeted repair (Release 2; HR handles manually in Release 1)
+- [x] Withdrawal after the draw: re-matches only the 1 to 3 colleagues affected (tiny groups: closest valid draw), new email only to them, reason logged (backend tests; browser test pending CI)
+- [x] "Do not pair" rules, both directions, respected by every draw and every repair, fixed once the draw is out (backend tests; browser test pending CI)
 
 ## Deployment
 - [x] Release bundle built by CI (`apis-santa-release` artifact)

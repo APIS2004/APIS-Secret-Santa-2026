@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     # e.g. sqlite:///D:/apis-santa/data/santa.db or sqlite:////var/lib/apis-santa/santa.db
     database_url: str = "sqlite:///./dev.db"
     sqlite_wal: bool = True
+    # Postgres only: TLS with certificate checks. Turn off only for a private network address (e.g. Render internal URL).
+    database_tls: bool = True
 
     # Public base URL used in email links, e.g. https://santa.example.com
     public_base_url: str = "http://localhost:5173"

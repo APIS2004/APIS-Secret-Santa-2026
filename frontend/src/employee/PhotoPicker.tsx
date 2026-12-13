@@ -43,13 +43,13 @@ export function PhotoPicker({ value, onChange }: { value: string | null; onChang
 
   return (
     <div>
-      <span className="mb-1.5 block text-sm font-semibold text-navy-900">Photo of a gift idea <span className="font-normal text-slate-500">(optional)</span></span>
+      <span className="mb-1.5 block text-sm font-semibold text-ink">Photo of a gift idea <span className="font-normal text-muted">(optional)</span></span>
       {value ? (
         <div className="rise flex items-center gap-4 rounded-2xl border border-paper-200 bg-paper p-3">
           <img src={value} alt="Your gift idea" className="h-24 w-24 rounded-xl object-cover shadow-sm" />
           <div className="text-sm">
-            <p className="font-semibold text-navy-900">Looks good.</p>
-            <p className="text-slate-600">Your Secret Santa will see this picture in their email.</p>
+            <p className="font-semibold text-ink">Looks good.</p>
+            <p className="text-muted">Your Secret Santa will see this picture in their email.</p>
             <div className="mt-2 flex gap-3">
               <button type="button" className="font-semibold text-navy-700 underline decoration-dotted underline-offset-4" onClick={() => input.current?.click()}>Change</button>
               <button type="button" className="font-semibold text-holly-700 underline decoration-dotted underline-offset-4" onClick={() => onChange(null)}>Remove</button>
@@ -63,7 +63,7 @@ export function PhotoPicker({ value, onChange }: { value: string | null; onChang
           onDragOver={(e) => { e.preventDefault(); setOver(true) }}
           onDragLeave={() => setOver(false)}
           onDrop={drop}
-          className={`group flex w-full items-center gap-4 rounded-2xl border-2 border-dashed p-4 text-left transition ${over ? 'border-honey-500 bg-honey-50' : 'border-[#ddd3c0] bg-white hover:border-honey-400 hover:bg-honey-50/60'}`}
+          className={`group flex w-full items-center gap-4 rounded-2xl border-2 border-dashed p-4 text-left transition ${over ? 'border-honey-500 bg-honey-50' : 'border-[#cfd8d3] bg-white hover:border-honey-400 hover:bg-honey-50/60'}`}
         >
           <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-honey-50 text-honey-800 transition group-hover:scale-105">
             {busy ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-honey-600 border-t-transparent" /> : (
@@ -71,8 +71,8 @@ export function PhotoPicker({ value, onChange }: { value: string | null; onChang
             )}
           </span>
           <span className="text-sm">
-            <span className="block font-semibold text-navy-900">{busy ? 'Preparing your photo...' : 'Add a picture'}</span>
-            <span className="text-slate-600">A screenshot from a shop, or a photo of something you like. Tap to choose, or drop it here.</span>
+            <span className="block font-semibold text-ink">{busy ? 'Preparing your photo...' : 'Add a picture'}</span>
+            <span className="text-muted">A screenshot from a shop, or a photo of something you like. Tap to choose, or drop it here.</span>
           </span>
         </button>
       )}

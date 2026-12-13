@@ -25,7 +25,7 @@ def make_engine(url: str | None = None):
         kwargs["connect_args"] = {"check_same_thread": False, "timeout": 15}
     else:
         # TLS with certificate and hostname verification (equivalent to sslmode=verify-full).
-        kwargs["connect_args"] = {"ssl_context": ssl.create_default_context(), "timeout": 30}
+        kwargs["connect_args"] = {"ssl_context": ssl.create_default_context() if settings.database_tls else None, "timeout": 30}
         # Neon pooled endpoint: keep the local pool small and recycle idle connections.
         kwargs.update(pool_size=5, max_overflow=5, pool_recycle=300)
     engine = create_engine(url, **kwargs)

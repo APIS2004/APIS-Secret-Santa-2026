@@ -118,3 +118,59 @@ def test_gmail_provider_sends_raw_message(monkeypatch):
     raw = base64.urlsafe_b64decode(json.loads(calls[1].data)["raw"]).decode()
     assert "To: a@apistest.in" in raw and "hr@apistest.in" in raw
     assert calls[1].headers["Authorization"] == "Bearer at"
+
+
+# ---------------------------------------------------------------- "do not pair" rules and repair
+
+from app.services.allocation import exclusion_set, repair_after_withdrawal  # noqa: E402
+
+
+@pytest.mark.parametrize("n", [5, 10, 94])
+def test_exclusions_respected_both_ways(n):
+    ps = people(n)
+    rules = exclusion_set([(1, 2), (3, 1)])
+    for _ in range(30):
+        m = generate_assignments(ps, excluded=rules)
+        check(ps, m, excluded=rules)
+        assert all(frozenset((s, r)) not in rules for s, r in m.items())
+
+
+def test_exclusions_impossible_reported():
+    ps = people(3)
+    # Person 1 may give to nobody.
+    with pytest.raises(AllocationError, match="do not pair"):
+        generate_assignments(ps, excluded=exclusion_set([(1, 2), (1, 3)]))
+
+
+def test_validator_catches_broken_exclusion():
+    ps = people(3)
+    assert 'A "do not pair" rule is broken.' in validate_assignments(ps, {1: 2, 2: 3, 3: 1}, excluded=exclusion_set([(1, 2)]))
+
+
+@pytest.mark.parametrize("n", [4, 5, 10, 94])
+def test_repair_changes_only_the_leavers_santa(n):
+    ps = people(n)
+    for _ in range(20):
+        m = generate_assignments(ps)
+        leaver = 2
+        new = repair_after_withdrawal(ps, m, leaver)
+        rest = [p for p in ps if p.id != leaver]
+        check(rest, new)
+        changed = [s for s in new if m[s] != new[s]]
+        santa_of_leaver = next(s for s, r in m.items() if r == leaver)
+        assert changed == [santa_of_leaver] and new[santa_of_leaver] == m[leaver]
+
+
+def test_repair_swaps_when_the_simple_fix_breaks_a_rule():
+    ps = people(7)
+    m = {1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7, 7: 1}
+    rules = exclusion_set([(1, 3)])  # 1 cannot take over 2's recipient (3)
+    new = repair_after_withdrawal(ps, m, 2, excluded=rules)
+    check([p for p in ps if p.id != 2], new, excluded=rules)
+    assert sum(1 for s in new if m[s] != new[s]) == 2
+
+
+def test_repair_refuses_when_too_few_remain():
+    ps = people(3)
+    with pytest.raises(AllocationError, match="Too few"):
+        repair_after_withdrawal(ps, {1: 2, 2: 3, 3: 1}, 2)

@@ -85,7 +85,7 @@ export function BuzzySays({ mood = 'wave', children, size = 96 }: { mood?: Mood;
   return (
     <div className="flex items-end gap-3">
       <Buzzy mood={mood} size={size} className="shrink-0" />
-      <div className="relative mb-4 rounded-2xl rounded-bl-sm border border-honey-300 bg-honey-50 px-4 py-3 text-sm leading-relaxed text-navy-900 shadow-sm">
+      <div className="pop relative mb-4 rounded-2xl rounded-bl-md bg-paper px-4 py-3 text-[15px] leading-relaxed text-ink ring-1 ring-paper-200">
         {children}
       </div>
     </div>

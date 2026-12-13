@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router'
 import QRCode from 'qrcode'
 import { api, fmtDate, fmtDateTime } from '../api'
-import { Bee, Logo, StringLights } from '../components/festive'
+import { ChristmasScene, Logo } from '../components/festive'
 import type { EventT } from '../types'
 import { Alert, Badge, Button, Card, useConfirm, type Tone } from '../components/ui'
 import { useAdmin } from './AdminContext'
@@ -56,14 +56,14 @@ export function ShareLink() {
     <Card title="Share with employees" className="mb-6">
       <div className="grid gap-6 md:grid-cols-[1fr_auto]">
         <div className="space-y-4">
-          <p className="text-sm text-slate-600">One link for everyone. Each person fills it once; repeats by employee ID or email are blocked automatically.</p>
+          <p className="text-sm text-muted">One link for everyone. Each person fills it once; repeats by employee ID or email are blocked automatically.</p>
           <div className="flex flex-wrap items-center gap-2">
             <code className="min-w-0 flex-1 truncate rounded-lg border border-paper-200 bg-paper px-3 py-2 text-sm">{url}</code>
             <CopyButton text={url} label="Copy link" />
             <a className="text-sm font-semibold text-navy-700 underline decoration-dotted underline-offset-4" href="/register" target="_blank" rel="noreferrer">Open form</a>
           </div>
           <details className="group rounded-xl border border-paper-200 bg-paper/60">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-navy-900">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-ink">
               Announcement for email or WhatsApp
               <svg width="14" height="14" viewBox="0 0 14 14" className="transition group-open:rotate-180" aria-hidden="true"><path d="M3 5l4 4 4-4" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" /></svg>
             </summary>
@@ -71,7 +71,7 @@ export function ShareLink() {
               <pre className="whitespace-pre-wrap rounded-lg border border-paper-200 bg-white p-3 font-sans text-sm text-slate-700">{text}</pre>
               <div className="flex flex-wrap gap-2">
                 <CopyButton text={text} label="Copy announcement" />
-                <a className="inline-flex items-center rounded-lg border border-paper-200 bg-white px-4 py-2 text-sm font-semibold text-navy-800 hover:bg-honey-50"
+                <a className="inline-flex items-center rounded-lg border border-paper-200 bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-honey-50"
                    href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>
               </div>
             </div>
@@ -100,23 +100,20 @@ export function Poster() {
     <div className="min-h-full bg-slate-200 py-8 print:bg-white print:py-0">
       <style>{'@page { size: A4; margin: 0 } @media print { .no-print { display: none } }'}</style>
       <div className="no-print mx-auto mb-4 flex max-w-[210mm] justify-between">
-        <span className="text-sm text-slate-600">A4 poster for the notice board.</span>
+        <span className="text-sm text-muted">A4 poster for the notice board.</span>
         <Button onClick={() => window.print()}>Print</Button>
       </div>
-      <div className="relative mx-auto flex h-[297mm] w-[210mm] flex-col overflow-hidden bg-navy-900 text-white shadow-2xl print:shadow-none" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}>
-        <div className="honeycomb absolute inset-0" />
-        <StringLights count={14} />
+      <div className="relative mx-auto flex h-[297mm] w-[210mm] flex-col overflow-hidden night text-white shadow-2xl print:shadow-none" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}>
         <div className="relative flex flex-1 flex-col items-center px-[18mm] pt-[22mm] text-center">
           <Logo className="h-[22mm]" />
-          <p className="mt-[10mm] text-[11pt] font-semibold uppercase tracking-[0.3em] text-honey-300">Head Office &middot; Christmas 2026</p>
-          <h1 className="font-display mt-[3mm] text-[54pt] font-semibold leading-none">Secret Santa</h1>
-          <p className="font-display text-[40pt] italic leading-tight text-honey-400">2026</p>
-          <p className="mt-[8mm] max-w-[140mm] text-[14pt] leading-snug text-navy-100">One colleague, one gift, and a little mystery before Christmas.</p>
+          <p className="mt-[9mm] rounded-full bg-white/10 px-[5mm] py-[1.5mm] text-[11pt] font-medium">Head Office, Christmas 2026</p>
+          <h1 className="font-display mt-[5mm] text-[60pt]">Secret Santa <em className="text-honey-300">2026</em></h1>
+          <p className="mt-[6mm] max-w-[140mm] text-[14pt] leading-snug text-white/80">One colleague, one gift, and a little mystery before Christmas.</p>
           <div className="mt-[10mm] rounded-[6mm] bg-white p-[5mm]">
             {qr && <img src={qr} alt="" className="h-[62mm] w-[62mm]" />}
           </div>
           <p className="mt-[5mm] text-[13pt] font-semibold">Scan to register &middot; 2 minutes</p>
-          <p className="text-[10pt] text-navy-300">{url}</p>
+          <p className="text-[10pt] text-white/60">{url}</p>
           {event && (
             <div className="mt-auto mb-[16mm] grid w-full grid-cols-3 gap-[4mm] text-left">
               {[
@@ -125,14 +122,14 @@ export function Poster() {
                 ['Gift exchange', fmtDate(event.event_date)],
               ].map(([k, v]) => (
                 <div key={k} className="rounded-[4mm] border border-white/15 bg-white/5 p-[4mm]">
-                  <div className="text-[8pt] font-semibold uppercase tracking-[0.2em] text-honey-300">{k}</div>
+                  <div className="text-[9pt] font-medium text-white/65">{k}</div>
                   <div className="mt-[1mm] text-[12pt] font-semibold">{v}</div>
                 </div>
               ))}
             </div>
           )}
         </div>
-        <div className="absolute bottom-[6mm] right-[10mm]"><Bee size={70} /></div>
+        <div className="pointer-events-none absolute -bottom-[14mm] -right-[18mm] w-[80mm] opacity-90"><ChristmasScene /></div>
       </div>
     </div>
   )
@@ -186,7 +183,7 @@ export function Automation({ onChanged, flashOk }: { onChanged: () => Promise<vo
                 <span className="font-medium">{s.label}</span>
                 <Badge tone={st.tone}>{st.label}</Badge>
               </div>
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-muted">
                 {s.at ? fmtDateTime(s.at) : 'No date set'}
                 {s.done_at && ` · ran ${fmtDateTime(s.done_at)}`}
                 {s.detail && ` · ${s.detail}`}
@@ -195,7 +192,7 @@ export function Automation({ onChanged, flashOk }: { onChanged: () => Promise<vo
           )
         })}
       </ol>
-      {!armed && can.write && <p className="mt-4 text-xs text-slate-500">While automation is off you can run every step by hand from the other pages.</p>}
+      {!armed && can.write && <p className="mt-4 text-xs text-muted">While automation is off you can run every step by hand from the other pages.</p>}
       {dialog}
     </Card>
   )

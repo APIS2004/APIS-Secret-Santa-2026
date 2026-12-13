@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { api, fmtDate, fmtDateTime } from '../api'
-import { Alert, Badge, Button, Card, Empty, Field, inputCls, PageHeader, Spinner, Stat, Table, td } from '../components/ui'
+import { Alert, Badge, Button, Card, Empty, Field, inputCls, PageHeader, Spinner, Stat, Table, td, useConfirm } from '../components/ui'
 import { useFlash, useLoad } from '../hooks'
 import { useAdmin } from './AdminContext'
 
@@ -64,13 +64,13 @@ export function Readiness() {
                       <div className="flex flex-wrap items-center gap-3">
                         <input type="checkbox" aria-label={`Done: ${t.title}`} className="h-4 w-4 accent-[#1f6a43]" checked={t.status === 'done'} disabled={!can.write}
                           onChange={(e) => patch(t, { status: e.target.checked ? 'done' : 'todo' })} />
-                        <span className={`min-w-[220px] flex-1 ${t.status === 'done' ? 'text-slate-400 line-through' : 'font-medium text-navy-900'}`}>{t.title}</span>
+                        <span className={`min-w-[220px] flex-1 ${t.status === 'done' ? 'text-slate-400 line-through' : 'font-medium text-ink'}`}>{t.title}</span>
                         <Badge tone={STATUS_TONE[t.status]}>{STATUS_LABEL[t.status]}</Badge>
-                        <span className="w-24 text-xs text-slate-500">{t.owner || 'No owner'}</span>
-                        <span className={`w-28 text-xs ${t.overdue ? 'font-semibold text-holly-600' : 'text-slate-500'}`}>{t.due_date ? `Due ${fmtDate(t.due_date)}` : 'No date'}</span>
+                        <span className="w-24 text-xs text-muted">{t.owner || 'No owner'}</span>
+                        <span className={`w-28 text-xs ${t.overdue ? 'font-semibold text-holly-600' : 'text-muted'}`}>{t.due_date ? `Due ${fmtDate(t.due_date)}` : 'No date'}</span>
                         {can.write && <button className="text-xs font-medium text-navy-700 underline decoration-dotted underline-offset-4" onClick={() => setEditing(editing === t.id ? null : t.id)}>{editing === t.id ? 'Close' : 'Edit'}</button>}
                       </div>
-                      {t.notes && editing !== t.id && <p className="mt-1 pl-7 text-xs text-slate-500">{t.notes}</p>}
+                      {t.notes && editing !== t.id && <p className="mt-1 pl-7 text-xs text-muted">{t.notes}</p>}
                       {editing === t.id && <TaskEditor t={t} onSave={async (b) => { await patch(t, b); setEditing(null) }} onDelete={async () => {
                         try { await api(`/events/${event.id}/tasks/${t.id}`, { method: 'DELETE' }); setEditing(null); await reload() } catch (e) { flash.fail(e) }
                       }} />}
@@ -118,12 +118,51 @@ function TaskEditor({ t, onSave, onDelete }: { t: Task; onSave: (b: Partial<Task
 interface GiftRow { employee_id: number; employee_code: string; name: string; department: string | null; gift_ready: boolean; gift_ready_at: string | null; gift_dropped: boolean; gift_dropped_at: string | null }
 interface GiftList { items: GiftRow[]; total: number; ready: number; dropped: number }
 
-export function Gifts() {
-  const { event, can } = useAdmin()
+/** After the exchange HR may let every participant see who their own Secret Santa was. */
+function RevealSantas() {
+  const { event, can, refreshEvents } = useAdmin()
+  const { ask, dialog } = useConfirm()
   const flash = useFlash()
+  if (!event || !['ASSIGNMENTS_RELEASED', 'EVENT_COMPLETED'].includes(event.status)) return null
+  const revealed = !!event.santas_revealed_at
+  const set = (on: boolean) => ask(on ? 'Reveal Secret Santas' : 'Hide the reveal',
+    on ? 'Every participant will be able to see who their own Secret Santa was on their personal page. Nobody sees anyone else\'s pair. Do this after the gifts are exchanged.'
+      : 'Participants will no longer see who their Secret Santa was.',
+    async () => {
+      await api(`/events/${event.id}/reveal-santas`, { body: { revealed: on } })
+      await refreshEvents()
+      flash.ok(on ? 'Secret Santas revealed.' : 'Reveal hidden.')
+    }, on ? 'Reveal Secret Santas' : 'Hide the reveal', on ? 'success' : 'secondary')
+  return (
+    <div className="mb-6">
+      {dialog}
+      <Card title="The big reveal">
+        {flash.msg && <div className="mb-3"><Alert tone={flash.msg.tone}>{flash.msg.text}</Alert></div>}
+        <div className="flex flex-wrap items-center justify-between gap-4 text-sm text-muted">
+          <p className="max-w-2xl">
+            {revealed ? <>Revealed on {fmtDateTime(event.santas_revealed_at)}. Each participant can see who their own Secret Santa was.</>
+              : event.can_reveal_santas ? 'Once the gifts are exchanged, let each participant see who their Secret Santa was. Only their own Santa, on their own page.'
+              : `Available from the gift exchange day${event.event_date ? ` (${fmtDate(event.event_date)})` : ''}.`}
+          </p>
+          {can.write && (revealed
+            ? <Button variant="secondary" onClick={() => set(false)}>Hide the reveal</Button>
+            : <Button variant="success" disabled={!event.can_reveal_santas} onClick={() => set(true)}>Reveal Secret Santas</Button>)}
+        </div>
+      </Card>
+    </div>
+  )
+}
+
+interface WithdrawResult { changed: number; emails: number; gift_was_dropped: boolean; needs_approval: boolean }
+
+export function Gifts() {
+  const { event, can, refreshEvents } = useAdmin()
+  const flash = useFlash()
+  const { ask, dialog } = useConfirm()
+  const why = useRef('')
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<'all' | 'missing' | 'dropped'>('all')
-  const { data, loading, setData } = useLoad(() => (event ? api<GiftList>(`/events/${event.id}/gifts`) : Promise.resolve(null)), [event?.id])
+  const { data, loading, setData, reload } = useLoad(() => (event ? api<GiftList>(`/events/${event.id}/gifts`) : Promise.resolve(null)), [event?.id])
   if (!event) return <><PageHeader title="Gift register" /><NoEvent /></>
 
   async function mark(r: GiftRow, dropped: boolean) {
@@ -136,12 +175,33 @@ export function Gifts() {
       })
     } catch (e) { flash.fail(e) }
   }
+  const canRemove = can.write && ['ASSIGNMENTS_GENERATED', 'ASSIGNMENTS_RELEASED'].includes(event.status)
+  function removeFromDraw(r: GiftRow) {
+    why.current = ''
+    ask(`Remove ${r.name} from the draw`, (
+      <div className="space-y-3">
+        <p>Use this when someone can no longer take part after the draw. Only the one or two colleagues affected get a new match{event!.status === 'ASSIGNMENTS_RELEASED' ? ', and a new email' : '; the draw then needs approving again'}. Everyone else keeps theirs.</p>
+        <Field label="Reason" hint="At least 10 characters. Recorded in the audit log.">
+          <textarea className={inputCls} rows={2} maxLength={500} onChange={(e) => { why.current = e.target.value }} />
+        </Field>
+      </div>
+    ), async () => {
+      const res = await api<WithdrawResult>(`/events/${event!.id}/participants/${r.employee_id}/withdraw-after-draw`, { body: { reason: why.current } })
+      await reload()
+      await refreshEvents()
+      flash.ok(`${r.name} removed. ${res.changed} colleague${res.changed === 1 ? '' : 's'} re-matched${res.emails ? ' and emailed' : ''}.`
+        + (res.needs_approval ? ' The draw needs approving again.' : '')
+        + (res.gift_was_dropped ? ' A re-matched Santa had already handed in a gift: please return it to them.' : ''))
+    }, 'Remove from draw', 'danger')
+  }
   const items = (data?.items ?? []).filter((r) => (filter === 'missing' ? !r.gift_dropped : filter === 'dropped' ? r.gift_dropped : true))
     .filter((r) => !q || `${r.name} ${r.employee_code} ${r.department}`.toLowerCase().includes(q.toLowerCase()))
   return (
     <>
       <PageHeader title="Gift register" subtitle="Track gifts from each Secret Santa. This list shows givers only, never who they are giving to." />
       {flash.msg && <div className="mb-4"><Alert tone={flash.msg.tone}>{flash.msg.text}</Alert></div>}
+      {dialog}
+      <RevealSantas />
       {loading && !data ? <Spinner /> : data && (
         <>
           {data.total === 0 && <Alert tone="info">The register fills in once participants are approved.</Alert>}
@@ -165,9 +225,14 @@ export function Gifts() {
                   <td className={td}>{r.department}</td>
                   <td className={td}>{r.gift_ready ? <Badge tone="orange">Ready</Badge> : <span className="text-slate-400">-</span>}</td>
                   <td className={td}>{r.gift_dropped ? <Badge tone="green">Received {fmtDateTime(r.gift_dropped_at)}</Badge> : <span className="text-slate-400">Not yet</span>}</td>
-                  <td className={td}>{can.write && (r.gift_dropped
-                    ? <button className="text-xs text-slate-500 underline" onClick={() => mark(r, false)}>Undo</button>
-                    : <Button variant="success" onClick={() => mark(r, true)}>Mark received</Button>)}</td>
+                  <td className={td}>
+                    <div className="flex items-center justify-end gap-3">
+                      {can.write && (r.gift_dropped
+                        ? <button className="text-xs text-muted underline" onClick={() => mark(r, false)}>Undo</button>
+                        : <Button variant="success" onClick={() => mark(r, true)}>Mark received</Button>)}
+                      {canRemove && <button className="text-xs text-holly-600 underline" onClick={() => removeFromDraw(r)}>Remove from draw</button>}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </Table>
@@ -211,8 +276,8 @@ export function Announcements() {
             <Card key={a.id}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="font-semibold text-navy-900">{a.title} {!a.published && <Badge tone="gray">Hidden</Badge>}</p>
-                  {a.body && <p className="mt-1 whitespace-pre-line text-sm text-slate-600">{a.body}</p>}
+                  <p className="font-semibold text-ink">{a.title} {!a.published && <Badge tone="gray">Hidden</Badge>}</p>
+                  {a.body && <p className="mt-1 whitespace-pre-line text-sm text-muted">{a.body}</p>}
                   <p className="mt-1 text-xs text-slate-400">{fmtDateTime(a.created_at)}</p>
                 </div>
                 {can.write && (

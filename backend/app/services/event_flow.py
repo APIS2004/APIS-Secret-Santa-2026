@@ -13,6 +13,7 @@ from app.models import (
     Employee,
     Event,
     EventStatus as S,
+    PairExclusion,
     Registration,
     RegStatus,
     ScheduledCampaign,
@@ -21,9 +22,12 @@ from app.models import (
 )
 from app.services.allocation import (
     AllocationError,
+    Exclusions,
     Participant,
+    exclusion_set,
     generate_assignments,
     minimum_participants,
+    repair_after_withdrawal,
     validate_assignments,
 )
 from app.services.eligibility import ineligibility_reasons, is_eligible
@@ -298,13 +302,67 @@ def approved_participants(db: Session, event: Event) -> list[Registration]:
     return list(db.scalars(_participants_query(event)))
 
 
+def event_exclusions(db: Session, event: Event) -> Exclusions:
+    return exclusion_set(db.execute(select(PairExclusion.employee_low_id, PairExclusion.employee_high_id)
+                                    .where(PairExclusion.event_id == event.id)).all())
+
+
+def withdraw_after_draw(db: Session, event: Event, employee_id: int) -> dict:
+    """Take one participant out after the draw, re-matching as few colleagues as possible.
+
+    Before release only the draft changes, and the draw needs approving again. After release the
+    one or two Santas whose match changed get a new assignment email. Returns how many changed,
+    and whether one of them had already handed in a gift (meant for the old person).
+    """
+    if event.status not in (S.ASSIGNMENTS_GENERATED, S.ASSIGNMENTS_RELEASED):
+        raise FlowError("Use this only after the draw. Before the draw, withdraw the employee from Registrations.")
+    reg = db.scalar(select(Registration).where(Registration.event_id == event.id, Registration.employee_id == employee_id))
+    if reg is None or not reg.approved or reg.status != RegStatus.REGISTERED:
+        raise FlowError("This employee is not in the draw.")
+    rows = list(db.scalars(select(Assignment).where(Assignment.event_id == event.id, Assignment.version == event.assignment_version)))
+    mapping = {a.santa_employee_id: a.recipient_employee_id for a in rows}
+    people = [Participant(id=g.employee_id, department=g.employee.department) for g in approved_participants(db, event)]
+    try:
+        new = repair_after_withdrawal(people, mapping, employee_id, allow_mutual_pairs=event.allow_mutual_pairs,
+                                      avoid_same_department=event.avoid_same_department, excluded=event_exclusions(db, event))
+    except AllocationError as e:
+        raise FlowError(str(e)) from e
+    changed = [s for s, r in new.items() if mapping.get(s) != r]
+    by_santa = {a.santa_employee_id: a for a in rows}
+    # Remove the leaver's row and the changed rows first (frees the unique recipient slots), then add the new ones.
+    for s in [employee_id, *changed]:
+        db.delete(by_santa[s])
+    db.flush()
+    for s in changed:
+        db.add(Assignment(event_id=event.id, version=event.assignment_version, santa_employee_id=s, recipient_employee_id=new[s]))
+    reg.status, reg.withdrawn_at, reg.approved = RegStatus.WITHDRAWN, utcnow(), False
+    gift_was_dropped = False
+    for s in changed:
+        sreg = db.scalar(select(Registration).where(Registration.event_id == event.id, Registration.employee_id == s))
+        gift_was_dropped = gift_was_dropped or sreg.gift_dropped_at is not None
+        sreg.gift_ready_at, sreg.gift_dropped_at = None, None  # their gift was for someone else
+    emails = 0
+    if event.status == S.ASSIGNMENTS_GENERATED:
+        event.assignments_approved_by, event.assignments_approved_at = None, None
+    else:
+        for s in changed:
+            emp = db.get(Employee, s)
+            emails += enqueue(db, key=f"assignment:{event.id}:{s}:v{event.assignment_version}:repair:{employee_id}",
+                              template="assignment", to_email=emp.email, event_id=event.id, employee_id=s,
+                              context={"version": event.assignment_version, "changed": True})
+    db.flush()
+    return {"changed": len(changed), "emails": emails, "gift_was_dropped": gift_was_dropped,
+            "needs_approval": event.status == S.ASSIGNMENTS_GENERATED}
+
+
 def generate(db: Session, event: Event, admin_id: int | None = None) -> dict:
     target = check_transition(event, "generate_assignments")
     regs = approved_participants(db, event)
     people = [Participant(id=g.employee_id, department=g.employee.department) for g in regs]
     try:
         mapping = generate_assignments(
-            people, allow_mutual_pairs=event.allow_mutual_pairs, avoid_same_department=event.avoid_same_department
+            people, allow_mutual_pairs=event.allow_mutual_pairs, avoid_same_department=event.avoid_same_department,
+            excluded=event_exclusions(db, event),
         )
     except AllocationError as e:
         raise FlowError(str(e)) from e
@@ -333,7 +391,8 @@ def assignment_validation(db: Session, event: Event) -> dict:
     people = [Participant(id=g.employee_id, department=g.employee.department) for g in regs]
     mapping = {a.santa_employee_id: a.recipient_employee_id for a in rows}
     problems = validate_assignments(
-        people, mapping, allow_mutual_pairs=event.allow_mutual_pairs, avoid_same_department=event.avoid_same_department
+        people, mapping, allow_mutual_pairs=event.allow_mutual_pairs, avoid_same_department=event.avoid_same_department,
+        excluded=event_exclusions(db, event),
     )
     if len(rows) != len(mapping):
         problems.append("Duplicate Santa rows found.")

@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.common import get_event
+from app.core.timefmt import IST
 from app.database import get_db
 from app.deps import AdminContext, any_admin, hr_admin
 from app.models import Event, EventStatus
@@ -16,11 +17,22 @@ from app.services.event_flow import ALLOCATION_FIELDS, EDITABLE_STATES, TRANSITI
 router = APIRouter(tags=["events"])
 
 
+def ist_today() -> date:
+    return datetime.now(timezone.utc).astimezone(IST).date()
+
+
+def can_reveal_santas(e: Event) -> bool:
+    """Santas may be revealed only once the draw is out and the exchange day has arrived."""
+    return (e.status in (EventStatus.ASSIGNMENTS_RELEASED, EventStatus.EVENT_COMPLETED)
+            and e.event_date is not None and ist_today() >= e.event_date)
+
+
 def event_out(e: Event) -> dict:
     return {
         "id": e.id,
         "name": e.name,
         "event_date": e.event_date,
+        "event_time": e.event_time,
         "registration_start": e.registration_start,
         "registration_end": e.registration_end,
         "assignment_date": e.assignment_date,
@@ -53,6 +65,8 @@ def event_out(e: Event) -> dict:
         "assignments_approved_by": e.assignments_approved_by,
         "participants_approved_at": e.participants_approved_at,
         "released_at": e.released_at,
+        "santas_revealed_at": e.santas_revealed_at,
+        "can_reveal_santas": can_reveal_santas(e),
         "created_at": e.created_at,
         "available_actions": [a for a, (frm, _) in TRANSITIONS.items() if e.status in frm],
     }
@@ -61,6 +75,7 @@ def event_out(e: Event) -> dict:
 class EventIn(BaseModel):
     name: str | None = None
     event_date: date | None = None
+    event_time: str | None = Field(None, max_length=40)
     registration_start: datetime | None = None
     registration_end: datetime | None = None
     assignment_date: date | None = None
@@ -178,4 +193,23 @@ def disarm_automation(event_id: int, ctx: AdminContext = Depends(hr_admin), db: 
     return event_out(e)
 
 
-__all__ = ["router", "event_out", "EventStatus"]
+class RevealIn(BaseModel):
+    revealed: bool
+
+
+@router.post("/events/{event_id}/reveal-santas")
+def reveal_santas(event_id: int, body: RevealIn, ctx: AdminContext = Depends(hr_admin), db: Session = Depends(get_db)):
+    """Turn the "who was my Secret Santa" card on (or off again) for every participant."""
+    e = get_event(db, event_id, lock=True)
+    if body.revealed:
+        if not can_reveal_santas(e):
+            raise HTTPException(409, "Secret Santas can be revealed only after the draw is out, on or after the gift exchange day.")
+        e.santas_revealed_at, e.santas_revealed_by = datetime.now(timezone.utc), ctx.user.id
+    else:
+        e.santas_revealed_at, e.santas_revealed_by = None, None
+    audit(db, "event.santas_revealed" if body.revealed else "event.santas_hidden", entity="event", entity_id=e.id, **ctx.audit_kwargs)
+    db.commit()
+    return event_out(e)
+
+
+__all__ = ["router", "event_out", "EventStatus", "ist_today"]

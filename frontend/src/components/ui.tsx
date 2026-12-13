@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { motion } from 'motion/react'
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'success' | 'ghost'
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-navy-800 text-white shadow-[inset_0_-2px_0_rgba(0,0,0,.25)] hover:bg-navy-900 disabled:bg-navy-800/50',
-  secondary: 'bg-white text-navy-800 border border-paper-200 shadow-sm hover:border-honey-300 hover:bg-honey-50 disabled:opacity-50',
-  danger: 'bg-holly-600 text-white hover:bg-holly-700 disabled:bg-holly-600/50',
-  success: 'bg-holly-600 text-white shadow-[inset_0_-2px_0_rgba(0,0,0,.22)] hover:bg-holly-700 disabled:bg-holly-600/50',
-  ghost: 'text-navy-700 hover:bg-honey-50 disabled:opacity-50',
+  primary: 'bg-navy-900 text-white shadow-[0_8px_20px_-10px_rgba(13,59,46,.8)] hover:bg-navy-800 hover:-translate-y-px disabled:bg-navy-900/45 disabled:shadow-none',
+  secondary: 'bg-white text-ink ring-1 ring-inset ring-paper-200 hover:bg-paper disabled:opacity-50',
+  danger: 'bg-holly-600 text-white shadow-[0_8px_20px_-10px_rgba(200,16,46,.8)] hover:bg-holly-700 hover:-translate-y-px disabled:bg-holly-600/45 disabled:shadow-none',
+  success: 'bg-holly-600 text-white shadow-[0_8px_20px_-10px_rgba(200,16,46,.8)] hover:bg-holly-700 hover:-translate-y-px disabled:bg-holly-600/45 disabled:shadow-none',
+  ghost: 'text-navy-700 hover:bg-paper disabled:opacity-50',
 }
 
 export function Button({ variant = 'primary', busy, className = '', children, ...rest }:
@@ -16,7 +17,7 @@ export function Button({ variant = 'primary', busy, className = '', children, ..
     <button
       {...rest}
       disabled={rest.disabled || busy}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-[background-color,border-color,transform] active:translate-y-px disabled:cursor-not-allowed ${variants[variant]} ${className}`}
+      className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-semibold transition-[background-color,box-shadow,transform] duration-200 ease-[var(--ease-out-soft)] active:scale-[.97] disabled:cursor-not-allowed disabled:transform-none ${variants[variant]} ${className}`}
     >
       {busy && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />}
       {children}
@@ -26,10 +27,10 @@ export function Button({ variant = 'primary', busy, className = '', children, ..
 
 export function Card({ title, actions, children, className = '' }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-paper-200 bg-white shadow-[0_1px_0_rgba(20,33,61,.04),0_8px_24px_-16px_rgba(20,33,61,.25)] ${className}`}>
+    <section className={`rounded-2xl bg-white ring-1 ring-paper-200 ${className}`}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-paper-200/70 px-5 py-3.5">
-          <h2 className="font-display text-lg font-semibold text-navy-900">{title}</h2>
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-paper-200 px-5 py-4">
+          <h2 className="text-base font-semibold tracking-tight text-ink">{title}</h2>
           <div className="flex flex-wrap gap-2">{actions}</div>
         </header>
       )}
@@ -39,17 +40,17 @@ export function Card({ title, actions, children, className = '' }: { title?: Rea
 }
 
 const tones = {
-  gray: 'bg-paper-200/70 text-slate-700',
-  blue: 'bg-navy-50 text-navy-700 ring-1 ring-navy-600/10',
+  gray: 'bg-paper text-slate-700 ring-1 ring-paper-200',
+  blue: 'bg-sky-50 text-sky-800 ring-1 ring-sky-600/15',
   green: 'bg-pine-50 text-pine-700 ring-1 ring-pine-600/15',
-  orange: 'bg-honey-50 text-honey-800 ring-1 ring-honey-500/25',
+  orange: 'bg-amber-50 text-amber-800 ring-1 ring-amber-500/25',
   red: 'bg-holly-50 text-holly-700 ring-1 ring-holly-600/15',
-  purple: 'bg-violet-100 text-violet-800',
+  purple: 'bg-violet-50 text-violet-800 ring-1 ring-violet-600/15',
 }
 export type Tone = keyof typeof tones
 
 export function Badge({ tone = 'gray', children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}>{children}</span>
+  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${tones[tone]}`}>{children}</span>
 }
 
 export function statusTone(s: string): Tone {
@@ -91,39 +92,42 @@ export function CountUp({ value }: { value: number }) {
 }
 
 export function Stat({ label, value, hint, tone = 'navy' }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'navy' | 'green' | 'orange' | 'red' }) {
-  const color = { navy: 'text-navy-800', green: 'text-pine-600', orange: 'text-honey-600', red: 'text-holly-600' }[tone]
+  const color = { navy: 'text-ink', green: 'text-pine-700', orange: 'text-amber-700', red: 'text-holly-600' }[tone]
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-paper-200 bg-white p-4 shadow-[0_8px_24px_-18px_rgba(20,33,61,.35)]">
-      <span className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-honey-500 via-honey-300 to-transparent" />
-      <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">{label}</div>
-      <div className={`font-display mt-1 text-3xl font-semibold tabular-nums ${color}`}>{typeof value === 'number' ? <CountUp value={value} /> : value}</div>
-      {hint && <div className="mt-1 text-xs text-slate-500">{hint}</div>}
-    </div>
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45, ease: [.2, .8, .2, 1] }}
+      className="rounded-2xl bg-white p-5 ring-1 ring-paper-200">
+      <div className="text-[13.5px] font-medium text-muted">{label}</div>
+      <div className={`mt-1.5 text-[32px] font-bold leading-tight tracking-tight tabular-nums ${color}`}>{typeof value === 'number' ? <CountUp value={value} /> : value}</div>
+      {hint && <div className="mt-1 text-[13px] text-muted">{hint}</div>}
+    </motion.div>
   )
 }
 
 export function Alert({ tone = 'info', children }: { tone?: 'info' | 'success' | 'warning' | 'error'; children: ReactNode }) {
   const cls = {
-    info: 'border-navy-100 bg-navy-50 text-navy-900',
+    info: 'border-sky-200 bg-sky-50 text-sky-900',
     success: 'border-pine-600/20 bg-pine-50 text-pine-700',
-    warning: 'border-honey-300 bg-honey-50 text-honey-800',
+    warning: 'border-amber-300 bg-amber-50 text-amber-900',
     error: 'border-holly-600/25 bg-holly-50 text-holly-700',
   }[tone]
-  return <div className={`rounded-xl border px-4 py-3 text-sm ${cls}`} role={tone === 'error' ? 'alert' : 'status'}>{children}</div>
+  return (
+    <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .3 }}
+      className={`rounded-xl border px-4 py-3 text-sm ${cls}`} role={tone === 'error' ? 'alert' : 'status'}>{children}</motion.div>
+  )
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold text-navy-900">{label}</span>
+      <span className="mb-1.5 block text-sm font-semibold text-ink">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
+      {hint && <span className="mt-1.5 block text-[13px] text-muted">{hint}</span>}
     </label>
   )
 }
 
 export const inputCls =
-  'w-full rounded-lg border border-[#ddd3c0] bg-white px-3 py-2.5 text-sm text-ink shadow-[inset_0_1px_2px_rgba(20,33,61,.05)] transition placeholder:text-slate-400 hover:border-[#cbbd9f] focus:border-honey-500 focus:outline-none focus:ring-4 focus:ring-honey-300/35 disabled:bg-paper-200/50'
+  'w-full rounded-xl border-[1.5px] border-[#cfd8d3] bg-white px-3.5 py-2.5 text-[15px] text-ink transition placeholder:text-slate-400 hover:border-[#b8c4be] focus:border-navy-600 focus:outline-none focus:ring-4 focus:ring-navy-600/15 disabled:bg-paper'
 
 export function Modal({ open, title, children, onClose }: { open: boolean; title: string; children: ReactNode; onClose: () => void }) {
   useEffect(() => {
@@ -133,16 +137,22 @@ export function Modal({ open, title, children, onClose }: { open: boolean; title
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
   if (!open) return null
+  // Entrance animation only: the dialog leaves at once, so a closing dialog never overlaps the next one.
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/55 p-4 backdrop-blur-[2px]" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="rise max-h-[90vh] w-full max-w-lg overflow-auto rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-paper-200 px-5 py-3.5">
-          <h3 className="font-display text-lg font-semibold text-navy-900">{title}</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Close">✕</button>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .2 }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/50 p-4 backdrop-blur-[3px]" onClick={onClose}>
+      <motion.div role="dialog" aria-modal="true" aria-label={title} initial={{ opacity: 0, y: 24, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+        className="max-h-[90vh] w-full max-w-lg overflow-auto rounded-3xl bg-white shadow-[0_40px_80px_-30px_rgba(0,0,0,.5)]" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-paper-200 px-6 py-4">
+          <h3 className="text-lg font-semibold tracking-tight text-ink">{title}</h3>
+          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-paper hover:text-ink" aria-label="Close">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+          </button>
         </div>
-        <div className="p-5">{children}</div>
-      </div>
-    </div>
+        <div className="p-6">{children}</div>
+      </motion.div>
+    </motion.div>
   )
 }
 
@@ -189,41 +199,42 @@ export function useConfirm() {
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="honeycomb rounded-2xl border border-dashed border-[#d9ccb0] bg-white/60 p-10 text-center text-sm text-slate-600">{children}</div>
+  return <div className="rounded-2xl border border-dashed border-[#cfd8d3] bg-paper p-10 text-center text-sm text-muted">{children}</div>
 }
 
 export function Spinner() {
   return (
     <div className="flex justify-center p-10">
-      <span className="h-6 w-6 animate-spin rounded-full border-2 border-honey-500 border-t-transparent" />
+      <span className="h-6 w-6 animate-spin rounded-full border-[2.5px] border-navy-600 border-t-transparent" />
     </div>
   )
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="rise mb-7 flex flex-wrap items-end justify-between gap-4">
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .4, ease: [.2, .8, .2, 1] }}
+      className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="font-display text-3xl font-semibold text-navy-900">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+        <h1 className="text-[26px] font-bold leading-tight tracking-tight text-ink">{title}</h1>
+        {subtitle && <p className="mt-1 text-[15px] text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-    </div>
+    </motion.div>
   )
 }
 
 export function Table({ head, children, empty }: { head: ReactNode[]; children: ReactNode; empty?: boolean }) {
   return (
     <div className="overflow-x-auto">
-      <table className="min-w-full divide-y divide-paper-200 text-sm">
-        <thead className="bg-paper">
-          <tr>{head.map((h, i) => <th key={i} className="whitespace-nowrap px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">{h}</th>)}</tr>
+      <table className="min-w-full text-sm">
+        <thead>
+          <tr className="border-b border-paper-200">{head.map((h, i) => <th key={i} className="whitespace-nowrap px-3 py-2.5 text-left text-[12.5px] font-semibold text-muted">{h}</th>)}</tr>
         </thead>
-        <tbody className="divide-y divide-paper-200/70 [&>tr:hover]:bg-honey-50/40">{children}</tbody>
+        <tbody className="divide-y divide-paper-200 [&>tr]:transition-colors [&>tr:hover]:bg-paper/70">{children}</tbody>
       </table>
-      {empty && <div className="p-6 text-center text-sm text-slate-500">Nothing to show.</div>}
+      {empty && <div className="p-8 text-center text-sm text-muted">Nothing to show.</div>}
     </div>
   )
 }
 
-export const td = 'whitespace-nowrap px-3 py-2.5'
+export const td = 'whitespace-nowrap px-3 py-3'
