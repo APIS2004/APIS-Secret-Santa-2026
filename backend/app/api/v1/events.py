@@ -67,6 +67,7 @@ def event_out(e: Event) -> dict:
         "participants_approved_at": e.participants_approved_at,
         "released_at": e.released_at,
         "santas_revealed_at": e.santas_revealed_at,
+        "chat_enabled": e.chat_enabled,
         "can_reveal_santas": can_reveal_santas(e),
         "created_at": e.created_at,
         "available_actions": [a for a, (frm, _) in TRANSITIONS.items() if e.status in frm],

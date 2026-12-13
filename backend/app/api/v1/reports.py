@@ -6,9 +6,10 @@ from app.api.v1.common import current_event_or_none, xlsx_response
 from app.core.config import get_settings
 from app.core.ratelimit import limit
 from app.core.security import tokens_equal
+from app.core.timefmt import IST
 from app.database import get_db
 from app.deps import AdminContext, any_admin, hr_admin, super_admin
-from app.models import AuditLog, EmailJob, EmailStatus, Employee, Feedback, Registration, RegStatus
+from app.models import AuditLog, ChatMessage, EmailJob, EmailStatus, Employee, Feedback, Registration, RegStatus, WallNote
 from app.services.eligibility import is_eligible
 from app.services.event_flow import assignment_validation
 
@@ -71,6 +72,56 @@ def dashboard(event_id: int | None = None, ctx: AdminContext = Depends(any_admin
         "feedback": {"responses": len(fb), "average_rating": round(sum(ratings) / len(ratings), 2) if ratings else None,
                      "exchanged": sum(1 for f in fb if f.exchanged_gift),
                      "participate_next_year": sum(1 for f in fb if f.participate_next_year)},
+    }
+
+
+@router.get("/reports/insights")
+def insights(event_id: int | None = None, ctx: AdminContext = Depends(any_admin), db: Session = Depends(get_db)):
+    """Aggregate counts only (no names): the journey funnel, how complete the gift hints are, and engagement."""
+    event = current_event_or_none(db, event_id)
+    if event is None:
+        return {"event": None}
+    eligible = sum(1 for e in db.scalars(select(Employee)) if is_eligible(e, event))
+    regs = [r for r in db.scalars(select(Registration).where(Registration.event_id == event.id)) if r.status == RegStatus.REGISTERED]
+    n = len(regs)
+    fb = list(db.scalars(select(Feedback).where(Feedback.event_id == event.id)))
+    pct = lambda a, b: round(a / b * 100) if b else 0  # noqa: E731
+    funnel = [
+        ("Eligible", eligible), ("Registered", n), ("Email confirmed", sum(1 for r in regs if r.email_verified_at)),
+        ("In the draw", sum(1 for r in regs if r.approved)), ("Gift ready", sum(1 for r in regs if r.gift_ready_at)),
+        ("Gift at the desk", sum(1 for r in regs if r.gift_dropped_at)), ("Gave feedback", len(fb)),
+    ]
+    hints = [
+        ("Gift preference", sum(1 for r in regs if r.gift_preference)), ("Interests", sum(1 for r in regs if r.interests)),
+        ("Things to avoid", sum(1 for r in regs if r.avoid)), ("Wishlist", sum(1 for r in regs if r.wishlist)),
+        ("Gift links", sum(1 for r in regs if r.wishlist_links)), ("Photo", sum(1 for r in regs if r.gift_image_type)),
+    ]
+    no_hints = sum(1 for r in regs if not (r.gift_preference or r.interests or r.wishlist or r.wishlist_links or r.gift_image_type))
+    confirm_hours = sorted((r.email_verified_at - r.registered_at).total_seconds() / 3600 for r in regs
+                           if r.email_verified_at and r.registered_at and r.email_verified_at >= r.registered_at)
+    by_hour: dict[int, int] = {}
+    for r in regs:
+        if r.registered_at:
+            h = r.registered_at.astimezone(IST).hour
+            by_hour[h] = by_hour.get(h, 0) + 1
+    chat_threads = db.scalar(select(func.count()).select_from(
+        select(ChatMessage.santa_employee_id, ChatMessage.recipient_employee_id).where(ChatMessage.event_id == event.id).distinct().subquery()))
+    ratings = [f.rating for f in fb if f.rating]
+    yes = lambda attr: sum(1 for f in fb if getattr(f, attr) is True)  # noqa: E731
+    return {
+        "event": {"id": event.id, "name": event.name, "status": event.status},
+        "funnel": [{"label": k, "count": v, "pct": pct(v, eligible)} for k, v in funnel],
+        "hints": [{"label": k, "count": v, "pct": pct(v, n)} for k, v in hints],
+        "no_hints": no_hints,
+        "median_hours_to_confirm": round(confirm_hours[len(confirm_hours) // 2], 1) if confirm_hours else None,
+        "registrations_by_hour": [{"hour": h, "count": by_hour.get(h, 0)} for h in range(24)],
+        "engagement": {"chat_messages": db.scalar(select(func.count(ChatMessage.id)).where(ChatMessage.event_id == event.id)),
+                       "chat_threads": chat_threads, "draw_size": sum(1 for r in regs if r.approved),
+                       "wall_notes": db.scalar(select(func.count(WallNote.id)).where(WallNote.event_id == event.id, WallNote.hidden_at.is_(None)))},
+        "feedback": {"responses": len(fb), "average_rating": round(sum(ratings) / len(ratings), 2) if ratings else None,
+                     "ratings": [{"stars": s, "count": ratings.count(s)} for s in range(1, 6)],
+                     "budget_ok_pct": pct(yes("budget_ok"), len(fb)), "exchanged_pct": pct(yes("exchanged_gift"), len(fb)),
+                     "next_year_pct": pct(yes("participate_next_year"), len(fb))},
     }
 
 

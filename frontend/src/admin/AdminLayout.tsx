@@ -17,6 +17,8 @@ const I: Record<string, string> = {
   mail: 'M4 4h16v16H4zM22 6l-10 7L2 6',
   gift: 'M20 12v9H4v-9M2 7h20v5H2zM12 22V7M12 7c-2-5-7-4-5-1M12 7c2-5 7-4 5-1',
   megaphone: 'M3 11l18-8v18L3 13zM7 12v7',
+  chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z',
+  chart: 'M3 3v18h18M8 17V11M13 17V7M18 17v-4',
   star: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z',
   shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
@@ -41,6 +43,8 @@ const nav = [
   { group: 'Christmas' },
   { to: '/admin/gifts', label: 'Gift Register', icon: 'gift' },
   { to: '/admin/announcements', label: 'Announcements', icon: 'megaphone' },
+  { to: '/admin/chat', label: 'Chat & Wall', icon: 'chat' },
+  { to: '/admin/insights', label: 'Insights', icon: 'chart' },
   { to: '/admin/feedback', label: 'Feedback', icon: 'star' },
 ] as ({ to: string; label: string; icon: string; end?: boolean } | { group: string })[]
 const superNav = [

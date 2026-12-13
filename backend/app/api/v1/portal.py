@@ -31,6 +31,9 @@ from app.models import (
 from app.services.audit import audit
 from app.services.email.service import enqueue
 from app.services.event_flow import registration_is_open
+from app.services.links import LinkError, clean_links
+from app.api.v1.chat import chat_state
+from app.api.v1.wall import wall_open
 
 router = APIRouter(prefix="/portal", tags=["employee page"])
 
@@ -151,6 +154,8 @@ def _me(db: Session, ctx: EmployeeContext) -> dict:
                      "employee_code": emp.employee_code, "email_masked": mask_email(emp.email)},
         "event_day": _event_day(event),
         "santa_revealed": _my_santa(db, event, emp, reg) is not None,
+        "chat": chat_state(event) if reg and reg.approved else "off",
+        "wall": bool(reg and reg.approved and wall_open(event)),
         "event": {"name": event.name, "status": event.status, "event_date": event.event_date, "event_time": event.event_time,
                   "registration_end": event.registration_end, "assignment_release_at": event.assignment_release_at,
                   "gift_budget": event.gift_budget, "venue": event.venue, "instructions": event.instructions,
@@ -162,6 +167,7 @@ def _me(db: Session, ctx: EmployeeContext) -> dict:
         "registration": None if reg is None else {
             "status": reg.status, "registered_at": reg.registered_at, "confirmed": reg.email_verified_at is not None,
             "gift_preference": reg.gift_preference, "interests": reg.interests, "avoid": reg.avoid, "wishlist": reg.wishlist,
+            "wishlist_links": reg.wishlist_links or [],
             "has_image": bool(reg.gift_image_type), "gift_ready": reg.gift_ready_at is not None,
             "gift_dropped": reg.gift_dropped_at is not None,
         },
@@ -193,6 +199,7 @@ def my_assignment(request: Request, ctx: EmployeeContext = Depends(current_emplo
         "recipient_name": r.name, "recipient_department": r.department, "recipient_designation": r.designation,
         "gift_preference": rreg.gift_preference if rreg else None, "interests": rreg.interests if rreg else None,
         "wishlist": rreg.wishlist if rreg else None, "avoid": rreg.avoid if rreg else None,
+        "wishlist_links": (rreg.wishlist_links or []) if rreg else [],
         "has_image": bool(rreg and rreg.gift_image_type),
     }
 
@@ -235,6 +242,7 @@ class WishesIn(BaseModel):
     interests: str | None = Field(None, max_length=2000)
     avoid: str | None = Field(None, max_length=2000)
     wishlist: str | None = Field(None, max_length=2000)
+    wishlist_links: list[str] | None = Field(None, max_length=3)
     gift_image: str | None = Field(None, max_length=2_000_000)
     remove_image: bool = False
 
@@ -246,8 +254,13 @@ def update_wishes(body: WishesIn, ctx: EmployeeContext = Depends(current_employe
     if reg is None or reg.status != RegStatus.REGISTERED or event.status not in WISHES_EDITABLE:
         raise HTTPException(409, "Your wishes can no longer be changed: the draw has been sent out.")
     image = decode_image(body.gift_image)
+    try:
+        links = clean_links(body.wishlist_links)
+    except LinkError as e:
+        raise HTTPException(422, str(e)) from e
     for k in ("gift_preference", "interests", "avoid", "wishlist"):
         setattr(reg, k, (getattr(body, k) or "").strip() or None)
+    reg.wishlist_links = links
     if image:
         reg.gift_image, reg.gift_image_type = image
     elif body.remove_image:

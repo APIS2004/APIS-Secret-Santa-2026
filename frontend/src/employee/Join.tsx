@@ -5,7 +5,8 @@ import { api } from '../api'
 import { Buzzy, BuzzySays, type Mood } from '../components/buzzy'
 import { SuccessCheck, celebrate } from '../components/festive'
 import { Alert, Button, Field, inputCls } from '../components/ui'
-import { Arrow, Panel, PreferenceFields, Shell, ctaCls, type Prefs } from './EmployeePages'
+import { WhatsAppButton, ShareOrCopy } from '../components/share'
+import { Arrow, Panel, PreferenceFields, Shell, ctaCls, emptyPrefs, type Prefs } from './EmployeePages'
 import { PhotoPicker } from './PhotoPicker'
 import { RULES, RuleIcon, exchangeStart, usePublicEvent } from './Welcome'
 
@@ -68,7 +69,7 @@ export default function Join() {
   const [me, setMe] = useState<Found | null>(null)
   const [manual, setManual] = useState({ name: '', email: '', department: '' })
   const [email, setEmail] = useState('')
-  const [prefs, setPrefs] = useState<Prefs>({ gift_preference: '', interests: '', avoid: '', wishlist: '' })
+  const [prefs, setPrefs] = useState<Prefs>(emptyPrefs)
   const [photo, setPhoto] = useState<string | null>(null)
   const [accepted, setAccepted] = useState(false)
   const [website, setWebsite] = useState('') // honeypot
@@ -107,7 +108,7 @@ export default function Join() {
     try {
       const r = await api<{ status: string; message: string }>('/public/register', {
         body: {
-          employee_code: code, consent: accepted, website, gift_image: photo, ...prefs,
+          employee_code: code, consent: accepted, website, gift_image: photo, ...prefs, wishlist_links: prefs.wishlist_links.filter((l) => l.trim()),
           email: unknown ? manual.email : me?.needs_email ? email : null,
           name: unknown ? manual.name : null, department: unknown ? manual.department : null,
         },
@@ -132,6 +133,9 @@ export default function Join() {
       </Shell>
     )
 
+  // Only the public form link: no names, no personal data.
+  const inviteText = `I just joined APIS Secret Santa 2026! One colleague, one gift, a little mystery before Christmas. It takes 2 minutes: ${event.registration_url || `${window.location.origin}/register`}`
+
   if (done)
     return (
       <Shell compact countdownTo={exchangeStart(event)}>
@@ -147,6 +151,15 @@ export default function Join() {
               <div>
               <strong className="block">Last step: check your inbox</strong>
               Open the email from the HR team and press <em>Confirm my registration</em>. It also opens your personal Secret Santa page. Not there after a few minutes? Check spam or junk.
+              </div>
+            </motion.div>
+          )}
+          {done.status === 'registered' && (
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .9 }} className="mx-auto mt-6 max-w-md">
+              <p className="text-[15px] text-muted">More colleagues, more fun. Invite your team:</p>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <WhatsAppButton text={inviteText} label="Invite on WhatsApp" />
+                <ShareOrCopy text={inviteText} title="APIS Secret Santa 2026" label="Copy invite" />
               </div>
             </motion.div>
           )}

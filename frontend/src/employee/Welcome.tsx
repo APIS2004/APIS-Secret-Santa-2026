@@ -4,6 +4,7 @@ import { api, exchangeAt, fmtDate, fmtDateTime } from '../api'
 import { motion } from 'motion/react'
 import { Buzzy, BuzzySays } from '../components/buzzy'
 import { ChristmasScene } from '../components/festive'
+import { BuzzyStory } from '../components/story'
 import { Arrow, Panel, Shell, ctaCls, ghostCls, softCls } from './EmployeePages'
 
 export interface PublicEvent {
@@ -154,6 +155,8 @@ export default function Welcome() {
             <Buzzy mood={open ? 'wave' : 'wait'} size={160} className="mx-auto hidden md:block" enter />
           </div>
         </Panel>
+
+        <motion.div {...reveal}><BuzzyStory /></motion.div>
 
         {event && (
           <motion.section {...reveal} className="rounded-3xl bg-white p-6 ring-1 ring-paper-200 sm:p-9">

@@ -19,6 +19,7 @@ from app.services.audit import audit
 from app.services.eligibility import ineligibility_reasons
 from app.services.email.service import enqueue
 from app.services.event_flow import registration_is_open
+from app.services.links import LinkError, clean_links
 
 router = APIRouter(prefix="/public", tags=["public registration"])
 
@@ -147,6 +148,7 @@ class SelfRegistrationIn(BaseModel):
     interests: str | None = Field(None, max_length=2000)
     avoid: str | None = Field(None, max_length=2000)
     wishlist: str | None = Field(None, max_length=2000)
+    wishlist_links: list[str] | None = Field(None, max_length=3)
     gift_image: str | None = Field(None, max_length=2_000_000)  # data URL, compressed in the browser
     consent: bool
     website: str | None = None  # honeypot: humans leave it empty
@@ -185,6 +187,10 @@ def self_register(body: SelfRegistrationIn, request: Request, db: Session = Depe
     if body.website:
         return {"status": "registered", "message": "Thank you."}  # silently drop bots
     image = decode_image(body.gift_image)
+    try:
+        links = clean_links(body.wishlist_links)
+    except LinkError as e:
+        raise HTTPException(422, str(e)) from e
     if not body.consent:
         raise HTTPException(400, "Please confirm that you want to take part.")
     current = public_event(db)
@@ -270,6 +276,7 @@ def self_register(body: SelfRegistrationIn, request: Request, db: Session = Depe
     reg.interests = _clean(body.interests)
     reg.avoid = _clean(body.avoid)
     reg.wishlist = _clean(body.wishlist)
+    reg.wishlist_links = links
     reg.gift_image, reg.gift_image_type = image if image else (None, None)
     reg.rules_accepted_at = utcnow()
     if not event.require_email_verification:

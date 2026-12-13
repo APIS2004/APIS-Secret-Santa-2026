@@ -7,6 +7,10 @@ import { GoldenBox, celebrate } from '../components/festive'
 import { Alert, Button, Field, inputCls } from '../components/ui'
 import { CalendarLink, Panel, PreferenceFields, Shell, type Prefs } from './EmployeePages'
 import { PhotoPicker } from './PhotoPicker'
+import { LinkList } from '../components/links'
+import { SantaChat } from './SantaChat'
+import { ThankYouWall } from './Wall'
+import { ShareCardButton, SoundToggle, buzz, playChime } from '../components/delight'
 import { RULES, RuleIcon, Timeline, exchangeStart } from './Welcome'
 
 const h3 = 'font-display text-3xl text-ink'
@@ -40,12 +44,16 @@ interface Me {
   registration_open: boolean
   can_edit_wishes: boolean
   can_withdraw: boolean
-  registration: null | { status: string; confirmed: boolean; gift_preference: string | null; interests: string | null; avoid: string | null; wishlist: string | null; has_image: boolean; gift_ready: boolean; gift_dropped: boolean }
+  registration: null | { status: string; confirmed: boolean; gift_preference: string | null; interests: string | null; avoid: string | null; wishlist: string | null; wishlist_links: string[]; has_image: boolean; gift_ready: boolean; gift_dropped: boolean }
   assignment_available: boolean
   /** 'today' on the gift exchange day, 'after' once it has passed (IST); only after the draw is out. */
   event_day: 'today' | 'after' | null
   /** HR has revealed Secret Santas and this person had one. */
   santa_revealed: boolean
+  /** Anonymous Santa chat: off, open, or closed (read-only after the event). */
+  chat: 'off' | 'open' | 'closed'
+  /** Thank-you wall is open (exchange day onwards, participants only). */
+  wall: boolean
   feedback_open: boolean
   feedback_submitted: boolean
   announcements: { id: number; title: string; body: string | null; created_at: string }[]
@@ -65,6 +73,7 @@ interface Match {
   gift_preference: string | null
   interests: string | null
   wishlist: string | null
+  wishlist_links: string[]
   avoid: string | null
   has_image: boolean
 }
@@ -147,6 +156,8 @@ export default function MyPage() {
         {me.event_day === 'today' && (me.stage === 'revealed' || me.stage === 'completed') && <EventDay me={me} />}
         {me.santa_revealed && <SantaReveal me={me} />}
         <StageView me={me} reload={load} setMe={setMe} />
+        {me.wall && <ThankYouWall />}
+        {me.chat !== 'off' && <SantaChat />}
         {me.announcements.length > 0 && (
           <Panel>
             <div className="flex items-center gap-3"><RuleIcon d="M3 11l18-8v18L3 13zM7 12v7" /><h3 className="text-lg font-semibold text-ink">From the HR team</h3></div>
@@ -312,6 +323,9 @@ function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?
     localStorage.setItem(seenKey, '1')
     if (skip || reduced) { setPhase('open'); return }
     setPhase('opening')
+    buzz([20, 50, 20])
+    playChime(0.85)
+    setTimeout(() => buzz([40, 40, 90]), 850)
     api<Match>('/portal/assignment').then(setMatch).catch((e) => setError(e instanceof Error ? e.message : String(e)))
     setTimeout(() => celebrate({ y: 0.45, big: true }), 850)
     setTimeout(() => setPhase('open'), 1500)
@@ -330,7 +344,10 @@ function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?
           <span className={`relative block transition-transform duration-300 hover:scale-105 ${phase === 'opening' ? '' : 'gift-idle'}`}><GoldenBox size={230} /></span>
         </button>
         <div className="pointer-events-none absolute bottom-10 right-[8%] hidden sm:block" aria-hidden="true"><Buzzy mood={phase === 'opening' ? 'cheer' : 'excited'} size={96} enter /></div>
-        <div><button type="button" className="mt-4 rounded-full px-4 py-2 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white" onClick={() => open(true)}>Skip the animation</button></div>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <button type="button" className="rounded-full px-4 py-2 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white" onClick={() => open(true)}>Skip the animation</button>
+          <SoundToggle className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white" />
+        </div>
       </Panel>
     )
 
@@ -354,12 +371,20 @@ function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?
                     <dt className="text-[13px] font-semibold text-holly-700">Please avoid</dt><dd className="mt-0.5 whitespace-pre-line font-semibold text-ink">{match.avoid}</dd>
                   </motion.div>
                 )}
-                {!match.gift_preference && !match.interests && !match.wishlist && !match.avoid && <p className="text-muted sm:col-span-2">No hints this time. A thoughtful surprise it is!</p>}
+                {match.wishlist_links.length > 0 && (
+                  <motion.div className="sm:col-span-2" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .7 }}>
+                    <dt className="mb-2 text-[13px] text-muted">Gift ideas they linked</dt><dd><LinkList links={match.wishlist_links} /></dd>
+                  </motion.div>
+                )}
+                {!match.gift_preference && !match.interests && !match.wishlist && !match.avoid && !match.wishlist_links.length && <p className="text-muted sm:col-span-2">No hints this time. A thoughtful surprise it is!</p>}
               </dl>
             </div>
             <div className="space-y-4">
               {match.has_image && <figure><img src="/api/v1/portal/assignment/image" alt={`Gift idea shared by ${match.recipient_name}`} className="w-full rounded-2xl object-cover ring-1 ring-paper-200" /><figcaption className="mt-1.5 text-[13px] text-muted">A gift idea they shared</figcaption></figure>}
               <BuzzySays mood="shush" size={70}>Keep it secret!</BuzzySays>
+              <ShareCardButton firstName={me.employee.first_name} eventName={ev(me).name}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-ink ring-1 ring-inset ring-paper-200 transition hover:bg-paper disabled:opacity-60" />
+              <p className="text-center text-xs text-muted">The card never shows who you are giving to.</p>
             </div>
           </div>
         )}
@@ -395,18 +420,19 @@ function GiftReady({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
 
 function WishesEditor({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
   const r = me.registration!
-  const [v, setV] = useState<Prefs>({ gift_preference: r.gift_preference ?? '', interests: r.interests ?? '', avoid: r.avoid ?? '', wishlist: r.wishlist ?? '' })
+  const [v, setV] = useState<Prefs>({ gift_preference: r.gift_preference ?? '', interests: r.interests ?? '', avoid: r.avoid ?? '', wishlist: r.wishlist ?? '', wishlist_links: r.wishlist_links ?? [] })
   const [photo, setPhoto] = useState<string | null>(null)
   const [removePhoto, setRemovePhoto] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
+  const [ok, setOk] = useState(true)
   const [open, setOpen] = useState(false)
   async function save(e: FormEvent) {
     e.preventDefault(); setBusy(true); setMsg(null)
     try {
-      setMe(await api<Me>('/portal/wishes', { method: 'PUT', body: { ...v, gift_image: photo, remove_image: removePhoto } }))
-      setMsg('Saved. Your Secret Santa will see these.'); setPhoto(null); setRemovePhoto(false)
-    } catch (err) { setMsg(err instanceof Error ? err.message : String(err)) } finally { setBusy(false) }
+      setMe(await api<Me>('/portal/wishes', { method: 'PUT', body: { ...v, wishlist_links: v.wishlist_links.filter((l) => l.trim()), gift_image: photo, remove_image: removePhoto } }))
+      setMsg('Saved. Your Secret Santa will see these.'); setOk(true); setPhoto(null); setRemovePhoto(false); setOpen(false)
+    } catch (err) { setMsg(err instanceof Error ? err.message : String(err)); setOk(false) } finally { setBusy(false) }
   }
   return (
     <Panel>
@@ -422,6 +448,7 @@ function WishesEditor({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
           {([['Would enjoy', r.gift_preference], ['Interests', r.interests], ['Please avoid', r.avoid], ['Wishlist', r.wishlist]] as const).map(([k, val]) => (
             <div key={k} className={`rounded-2xl p-4 ${k === 'Please avoid' && val ? 'bg-holly-50' : 'bg-paper'}`}><dt className="text-[13px] text-muted">{k}</dt><dd className="mt-0.5 whitespace-pre-line font-semibold text-ink">{val || <span className="font-normal text-slate-400">Not added</span>}</dd></div>
           ))}
+          {r.wishlist_links?.length > 0 && <div className="rounded-2xl bg-paper p-4 sm:col-span-2"><dt className="mb-2 text-[13px] text-muted">Gift idea links</dt><dd><LinkList links={r.wishlist_links} /></dd></div>}
           {r.has_image && <div className="rounded-2xl bg-paper p-4 sm:col-span-2"><dt className="text-[13px] text-muted">Gift picture</dt><dd className="mt-2"><img src="/api/v1/portal/my-image" alt="Your gift picture" className="h-28 rounded-lg object-cover" /></dd></div>}
         </dl>
       ) : (
@@ -437,7 +464,7 @@ function WishesEditor({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
           </div>
         </form>
       )}
-      {msg && <div className="mt-4"><Alert tone="success">{msg}</Alert></div>}
+      {msg && <div className="mt-4"><Alert tone={ok ? 'success' : 'error'}>{msg}</Alert></div>}
     </Panel>
   )
 }

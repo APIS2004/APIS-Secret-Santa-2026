@@ -82,9 +82,11 @@ export function Panel({ children, className = '', dark = false }: { children: Re
   )
 }
 
-export type Prefs = { gift_preference: string; interests: string; avoid: string; wishlist: string }
+export type Prefs = { gift_preference: string; interests: string; avoid: string; wishlist: string; wishlist_links: string[] }
 
-export function PreferenceFields({ v, set }: { v: Prefs; set: (k: keyof Prefs, val: string) => void }) {
+export const emptyPrefs: Prefs = { gift_preference: '', interests: '', avoid: '', wishlist: '', wishlist_links: [] }
+
+export function PreferenceFields({ v, set }: { v: Prefs; set: <K extends keyof Prefs>(k: K, val: Prefs[K]) => void }) {
   return (
     <div className="space-y-4">
       <Field label="What would you enjoy?">
@@ -110,6 +112,18 @@ export function PreferenceFields({ v, set }: { v: Prefs; set: (k: keyof Prefs, v
       <Field label="Wishlist" hint="Optional. A couple of specific ideas within the budget.">
         <textarea className={inputCls} rows={2} maxLength={2000} value={v.wishlist} onChange={(e) => set('wishlist', e.target.value)} />
       </Field>
+      <fieldset>
+        <legend className="text-sm font-semibold text-ink">Gift idea links</legend>
+        <p className="mt-1 text-[13px] text-muted">Optional. Up to three shop links, so your Secret Santa can see exactly what you mean.</p>
+        <div className="mt-2 space-y-2">
+          {[0, 1, 2].slice(0, Math.min(3, v.wishlist_links.filter(Boolean).length + 1)).map((i) => (
+            <input key={i} type="url" inputMode="url" autoCapitalize="none" spellCheck={false} maxLength={500} className={inputCls}
+              aria-label={`Gift idea link ${i + 1}`} placeholder="https://www.example.com/the-thing-i-would-love"
+              value={v.wishlist_links[i] ?? ''}
+              onChange={(e) => { const next = [...v.wishlist_links]; next[i] = e.target.value; set('wishlist_links', next) }} />
+          ))}
+        </div>
+      </fieldset>
     </div>
   )
 }
