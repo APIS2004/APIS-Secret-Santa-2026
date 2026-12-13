@@ -11,8 +11,8 @@ _hits: dict[str, deque[float]] = defaultdict(deque)
 
 
 def limit(request: Request, bucket: str, max_hits: int, per_seconds: int) -> None:
-    fwd = request.headers.get("x-forwarded-for")
-    ip = fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else "unknown")
+    # Never read X-Forwarded-For directly (spoofable); see app.deps.client_ip.
+    ip = request.client.host if request.client else "unknown"
     key = f"{bucket}:{ip}"
     now = time.monotonic()
     with _lock:

@@ -1,0 +1,9 @@
+Hello {{ name }},
+
+The gift exchange for {{ event_name }} is almost here. Please bring your wrapped gift, labelled with your colleague's name.
+{% if event_date %}Gift exchange: {{ event_date }}
+{% endif %}{% if venue %}Venue: {{ venue }}
+{% endif %}
+Regards,
+APIS HR Team
+APIS India Limited

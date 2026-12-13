@@ -1,0 +1,10 @@
+Hello {{ name }},
+
+Today is the {{ event_name }} gift exchange! Bring your wrapped gift, labelled with your colleague's name.
+{% if venue %}Venue: {{ venue }}
+{% endif %}
+Merry Christmas!
+
+Regards,
+APIS HR Team
+APIS India Limited

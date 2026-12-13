@@ -1,0 +1,9 @@
+Hello {{ name }},
+
+A friendly reminder to get your Secret Santa gift ready for {{ event_name }}.
+{% if event_date %}Gift exchange: {{ event_date }}
+{% endif %}{% if gift_budget %}Gift budget: {{ gift_budget }}
+{% endif %}
+Regards,
+APIS HR Team
+APIS India Limited

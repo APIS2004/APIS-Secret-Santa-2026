@@ -1,0 +1,7 @@
+{{ title }}
+
+{% for line in lines %}- {{ line }}
+{% endfor %}
+HR portal: {{ portal_url }}
+
+Automated message. It never contains assignment details.

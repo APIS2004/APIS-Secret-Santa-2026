@@ -1,0 +1,8 @@
+Hello {{ name }},
+
+Thank you for being part of {{ event_name }}! Share your feedback (optional, one minute):
+{{ link }}
+
+Regards,
+APIS HR Team
+APIS India Limited
