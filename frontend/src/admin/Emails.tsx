@@ -90,11 +90,11 @@ export default function Emails() {
               ['final_reminder', 'Final reminder', 'Participants, after release.'],
             ].map(([key, label, hint]) => (
               <div key={key} className="flex items-center justify-between gap-3">
-                <div><div className="font-medium">{label}</div><div className="text-xs text-slate-500">{hint}</div></div>
+                <div><div className="font-medium">{label}</div><div className="text-xs text-muted">{hint}</div></div>
                 <Button variant="secondary" disabled={!can.write} onClick={() => runNow(key, label)}>Send</Button>
               </div>
             ))}
-            <div className="text-xs text-slate-500">Assignment emails are sent from the Allocation & Release page.</div>
+            <div className="text-xs text-muted">Assignment emails are sent from the Allocation & Release page.</div>
           </div>
         </Card>
         <Card title="Scheduled campaigns">
@@ -107,13 +107,13 @@ export default function Emails() {
               <Button type="submit">Schedule</Button>
             </form>
           )}
-          {(camps.data?.items.length ?? 0) === 0 ? <p className="text-sm text-slate-500">Nothing scheduled.</p> : (
+          {(camps.data?.items.length ?? 0) === 0 ? <p className="text-sm text-muted">Nothing scheduled.</p> : (
             <Table head={['When (IST)', 'Campaign', 'Status', '']}>
               {camps.data!.items.map((c) => (
                 <tr key={c.id}>
                   <td className={td}>{fmtDateTime(c.run_at)}</td>
                   <td className={td}>{c.label}</td>
-                  <td className={td}><Badge tone={statusTone(c.status)}>{humanize(c.status)}</Badge>{c.result && <div className="max-w-xs truncate text-xs text-slate-500" title={c.result}>{c.result}</div>}</td>
+                  <td className={td}><Badge tone={statusTone(c.status)}>{humanize(c.status)}</Badge>{c.result && <div className="max-w-xs truncate text-xs text-muted" title={c.result}>{c.result}</div>}</td>
                   <td className={td}>{can.write && c.status === 'scheduled' && <button className="text-xs text-holly-600 underline" onClick={async () => { await api(`/events/${eid}/campaigns/${c.id}/cancel`, { method: 'POST' }).catch(flash.fail); await camps.reload() }}>Cancel</button>}</td>
                 </tr>
               ))}
@@ -132,10 +132,10 @@ export default function Emails() {
               <Button key={k} variant="ghost" className="border border-paper-200" onClick={() => setPreviewKey(k)}>{humanize(k)}</Button>
             ))}
           </div>
-          <p className="mt-2 text-xs text-slate-500">Previews use sample names, never real assignments.</p>
+          <p className="mt-2 text-xs text-muted">Previews use sample names, never real assignments.</p>
         </Card>
         <Card title="Delivery summary">
-          {templates.length === 0 ? <p className="text-sm text-slate-500">No emails yet.</p> : (
+          {templates.length === 0 ? <p className="text-sm text-muted">No emails yet.</p> : (
             <Table head={['Template', 'Accepted', 'Pending', 'Failed', 'Cancelled']}>
               {templates.map((t) => {
                 const r = s!.by_template[t]

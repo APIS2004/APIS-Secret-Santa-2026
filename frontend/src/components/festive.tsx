@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import confetti from 'canvas-confetti'
 import logo from '../assets/apis-logo.png'
 
 export function Logo({ className = 'h-10' }: { className?: string }) {
@@ -122,14 +123,16 @@ export function Countdown({ to, label }: { to: Date; label: string }) {
   ]
   if (ms === 0) return null
   return (
-    <div className="inline-flex items-end gap-4" aria-label={`${label}: ${parts.map((p) => `${p.v} ${p.u}`).join(' ')}`}>
+    <div className="inline-flex items-end gap-2.5 sm:gap-3" aria-label={`${label}: ${parts.map((p) => `${p.v} ${p.u}`).join(' ')}`}>
       {parts.map((p) => (
         <div key={p.u} className="text-center">
-          <div key={p.v} className="digit font-display text-3xl font-semibold tabular-nums text-honey-400 sm:text-4xl">{String(p.v).padStart(2, '0')}</div>
-          <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-navy-100/70">{p.u}</div>
+          <div className="grid h-16 w-16 place-items-center rounded-2xl bg-white/10 ring-1 ring-white/15 backdrop-blur-sm sm:h-[72px] sm:w-[72px]">
+            <span key={p.v} className="digit text-[28px] font-bold tabular-nums text-white sm:text-[32px]">{String(p.v).padStart(2, '0')}</span>
+          </div>
+          <div className="mt-1.5 text-xs font-medium text-white/70">{p.u}</div>
         </div>
       ))}
-      <div className="pb-1 text-xs leading-tight text-navy-100/80">{label}</div>
+      <div className="max-w-[9rem] pb-7 text-sm leading-snug text-white/75">{label}</div>
     </div>
   )
 }
@@ -173,5 +176,94 @@ export function Ornament({ color = '#b3202a', className = '' }: { color?: string
       <path d="M8 52q12 6 24 0" stroke="#fff" strokeOpacity=".5" strokeWidth="2" fill="none" />
       <circle cx="14" cy="50" r="3.2" fill="#fff" opacity=".45" />
     </svg>
+  )
+}
+
+/** Confetti burst in the brand colours. Does nothing for people who ask for reduced motion. */
+export function celebrate(opts: { y?: number; big?: boolean } = {}) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const colors = ['#c8102e', '#f5b800', '#ffd45a', '#1d6b52', '#ffffff']
+  const base = { colors, disableForReducedMotion: true, zIndex: 60, origin: { y: opts.y ?? 0.55 } }
+  confetti({ ...base, particleCount: opts.big ? 140 : 90, spread: 75, startVelocity: 42, scalar: 1 })
+  if (opts.big) {
+    window.setTimeout(() => confetti({ ...base, particleCount: 60, angle: 60, spread: 60, origin: { x: 0, y: 0.7 } }), 180)
+    window.setTimeout(() => confetti({ ...base, particleCount: 60, angle: 120, spread: 60, origin: { x: 1, y: 0.7 } }), 260)
+  }
+}
+
+/** The welcome illustration: a snowy pine, a glowing golden gift and Buzzy flying in a Santa hat. */
+export function ChristmasScene({ className = '' }: { className?: string }) {
+  return (
+    <svg className={`h-auto w-full drop-shadow-[0_30px_40px_rgba(0,0,0,.25)] ${className}`} viewBox="0 0 560 470" role="img" aria-label="A glowing gift under a snowy pine tree, with Buzzy the APIS bee flying above">
+      <defs>
+        <linearGradient id="sc-tree" x1="0" x2="1"><stop offset="0" stopColor="#1d6b52" /><stop offset="1" stopColor="#0f4a39" /></linearGradient>
+        <linearGradient id="sc-gold" x1="0" x2="1"><stop offset="0" stopColor="#ffd45a" /><stop offset="1" stopColor="#e8a400" /></linearGradient>
+        <radialGradient id="sc-halo"><stop offset="0" stopColor="#ffd45a" stopOpacity=".55" /><stop offset="1" stopColor="#ffd45a" stopOpacity="0" /></radialGradient>
+      </defs>
+      <ellipse cx="280" cy="420" rx="250" ry="34" fill="#0a2e23" opacity=".6" />
+      <g opacity=".45" fill="#2a7a5f"><path d="M60 400 95 300 130 400Z" /><path d="M430 400 470 280 510 400Z" /></g>
+      <path d="M200 380 L300 90 L400 380Z" fill="url(#sc-tree)" />
+      <path d="M215 300 L300 130 L385 300Z" fill="#1d6b52" />
+      <path d="M232 220 L300 100 L368 220Z" fill="#23805f" />
+      <path d="M300 90 L400 380 L370 380 L300 150Z" fill="#0c3f30" opacity=".5" />
+      <path d="M218 300c40 14 120 16 168-6M236 222c30 10 92 12 130-4" stroke="#ffd45a" strokeWidth="3" fill="none" strokeDasharray="2 10" strokeLinecap="round" />
+      <g>
+        {[[262, 270, 7, '#c8102e'], [335, 250, 7, '#ffd45a'], [300, 200, 6, '#c8102e'], [350, 330, 7, '#ffd45a'], [250, 340, 6, '#fff']].map(([cx, cy, r, c], i) => (
+          <circle key={i} className="bulb" cx={cx} cy={cy} r={r} fill={c as string} style={{ animationDelay: `${i * 0.45}s` }} />
+        ))}
+      </g>
+      <path d="M300 62l9 19 21 3-15 15 4 21-19-10-19 10 4-21-15-15 21-3z" fill="#ffd45a" className="glow-soft" />
+      <rect x="286" y="380" width="28" height="26" fill="#5a3a22" />
+      <circle cx="410" cy="380" r="90" fill="url(#sc-halo)" className="glow-soft" />
+      <rect x="360" y="350" width="104" height="72" rx="6" fill="url(#sc-gold)" />
+      <rect x="360" y="350" width="104" height="10" fill="#c98f00" opacity=".35" />
+      <rect x="403" y="350" width="18" height="72" fill="#c8102e" />
+      <rect x="352" y="334" width="120" height="22" rx="5" fill="#ffd45a" />
+      <rect x="403" y="334" width="18" height="22" fill="#a50d26" />
+      <path d="M412 334c-16-30-46-26-32-4M412 334c16-30 46-26 32-4" stroke="#c8102e" strokeWidth="8" fill="none" strokeLinecap="round" />
+      <rect x="150" y="372" width="70" height="50" rx="5" fill="#c8102e" /><rect x="179" y="372" width="12" height="50" fill="#fff" /><rect x="144" y="362" width="82" height="16" rx="4" fill="#e01b3c" />
+      <path d="M20 432c60-30 170-34 260-22s190 8 260-8c14 10 14 30 0 40-170 22-350 22-520 6-12-6-12-12 0-16Z" fill="#f4faf7" />
+      <g className="hover-fly">
+        <g transform="translate(110 120)">
+          <path d="M-80 70c40-40 90-50 120-30" stroke="#ffd45a" strokeWidth="2" strokeDasharray="3 9" fill="none" opacity=".7" />
+          <ellipse className="bee-wing" cx="34" cy="-4" rx="16" ry="24" fill="#e7f4ff" opacity=".9" />
+          <ellipse className="bee-wing" cx="54" cy="-2" rx="14" ry="20" fill="#e7f4ff" opacity=".8" style={{ animationDelay: '.035s' }} />
+          <ellipse cx="44" cy="30" rx="46" ry="32" fill="#ffc21a" />
+          <path d="M20 4c-6 16-6 36 0 52M44 0c-6 18-6 42 0 60M66 6c-5 16-5 34 0 48" stroke="#1d1a14" strokeWidth="9" fill="none" />
+          <circle cx="88" cy="22" r="22" fill="#ffc21a" />
+          <circle cx="94" cy="18" r="4" fill="#1d1a14" /><circle cx="95.5" cy="16.5" r="1.4" fill="#fff" />
+          <path d="M90 30c4 4 9 4 12 0" stroke="#1d1a14" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+          <path d="M70 4 L96 -22 L108 2Z" fill="#c8102e" /><circle cx="96" cy="-24" r="6" fill="#fff" /><rect x="68" y="0" width="42" height="9" rx="4.5" fill="#fff" />
+          <path d="M-2 30 l-12 0" stroke="#1d1a14" strokeWidth="4" strokeLinecap="round" />
+        </g>
+      </g>
+    </svg>
+  )
+}
+
+/** The big golden gift on the reveal screen. Add the gift-opening class to a parent to lift the lid off. */
+export function GoldenBox({ size = 220 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 240 240" aria-hidden="true" className="relative overflow-visible drop-shadow-[0_24px_30px_rgba(0,0,0,.35)]">
+      <defs><linearGradient id="gb-gold" x1="0" x2="1"><stop offset="0" stopColor="#ffd45a" /><stop offset="1" stopColor="#e8a400" /></linearGradient></defs>
+      <ellipse cx="120" cy="222" rx="80" ry="10" fill="#000" opacity=".25" />
+      <rect x="44" y="110" width="152" height="108" rx="8" fill="url(#gb-gold)" />
+      <rect x="44" y="110" width="152" height="14" fill="#c98f00" opacity=".35" />
+      <rect x="110" y="110" width="20" height="108" fill="#c8102e" />
+      <g className="gg-lid">
+        <rect x="34" y="86" width="172" height="30" rx="6" fill="#ffd45a" />
+        <rect x="110" y="86" width="20" height="30" fill="#a50d26" />
+        <path d="M120 86c-22-40-62-34-44-6M120 86c22-40 62-34 44-6" stroke="#c8102e" strokeWidth="11" fill="none" strokeLinecap="round" />
+      </g>
+    </svg>
+  )
+}
+
+/** Animated tick for success moments. */
+export function SuccessCheck() {
+  return (
+    <div className="pop mx-auto grid h-20 w-20 place-items-center rounded-full bg-pine-50 ring-8 ring-pine-50/50" aria-hidden="true">
+      <svg width="40" height="40" viewBox="0 0 24 24"><path className="draw-check" d="M5 12.5l4.5 4.5L19 7.5" stroke="#17804f" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    </div>
   )
 }

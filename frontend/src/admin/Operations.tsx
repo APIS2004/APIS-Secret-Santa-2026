@@ -64,13 +64,13 @@ export function Readiness() {
                       <div className="flex flex-wrap items-center gap-3">
                         <input type="checkbox" aria-label={`Done: ${t.title}`} className="h-4 w-4 accent-[#1f6a43]" checked={t.status === 'done'} disabled={!can.write}
                           onChange={(e) => patch(t, { status: e.target.checked ? 'done' : 'todo' })} />
-                        <span className={`min-w-[220px] flex-1 ${t.status === 'done' ? 'text-slate-400 line-through' : 'font-medium text-navy-900'}`}>{t.title}</span>
+                        <span className={`min-w-[220px] flex-1 ${t.status === 'done' ? 'text-slate-400 line-through' : 'font-medium text-ink'}`}>{t.title}</span>
                         <Badge tone={STATUS_TONE[t.status]}>{STATUS_LABEL[t.status]}</Badge>
-                        <span className="w-24 text-xs text-slate-500">{t.owner || 'No owner'}</span>
-                        <span className={`w-28 text-xs ${t.overdue ? 'font-semibold text-holly-600' : 'text-slate-500'}`}>{t.due_date ? `Due ${fmtDate(t.due_date)}` : 'No date'}</span>
+                        <span className="w-24 text-xs text-muted">{t.owner || 'No owner'}</span>
+                        <span className={`w-28 text-xs ${t.overdue ? 'font-semibold text-holly-600' : 'text-muted'}`}>{t.due_date ? `Due ${fmtDate(t.due_date)}` : 'No date'}</span>
                         {can.write && <button className="text-xs font-medium text-navy-700 underline decoration-dotted underline-offset-4" onClick={() => setEditing(editing === t.id ? null : t.id)}>{editing === t.id ? 'Close' : 'Edit'}</button>}
                       </div>
-                      {t.notes && editing !== t.id && <p className="mt-1 pl-7 text-xs text-slate-500">{t.notes}</p>}
+                      {t.notes && editing !== t.id && <p className="mt-1 pl-7 text-xs text-muted">{t.notes}</p>}
                       {editing === t.id && <TaskEditor t={t} onSave={async (b) => { await patch(t, b); setEditing(null) }} onDelete={async () => {
                         try { await api(`/events/${event.id}/tasks/${t.id}`, { method: 'DELETE' }); setEditing(null); await reload() } catch (e) { flash.fail(e) }
                       }} />}
@@ -138,7 +138,7 @@ function RevealSantas() {
       {dialog}
       <Card title="The big reveal">
         {flash.msg && <div className="mb-3"><Alert tone={flash.msg.tone}>{flash.msg.text}</Alert></div>}
-        <div className="flex flex-wrap items-center justify-between gap-4 text-sm text-slate-600">
+        <div className="flex flex-wrap items-center justify-between gap-4 text-sm text-muted">
           <p className="max-w-2xl">
             {revealed ? <>Revealed on {fmtDateTime(event.santas_revealed_at)}. Each participant can see who their own Secret Santa was.</>
               : event.can_reveal_santas ? 'Once the gifts are exchanged, let each participant see who their Secret Santa was. Only their own Santa, on their own page.'
@@ -228,7 +228,7 @@ export function Gifts() {
                   <td className={td}>
                     <div className="flex items-center justify-end gap-3">
                       {can.write && (r.gift_dropped
-                        ? <button className="text-xs text-slate-500 underline" onClick={() => mark(r, false)}>Undo</button>
+                        ? <button className="text-xs text-muted underline" onClick={() => mark(r, false)}>Undo</button>
                         : <Button variant="success" onClick={() => mark(r, true)}>Mark received</Button>)}
                       {canRemove && <button className="text-xs text-holly-600 underline" onClick={() => removeFromDraw(r)}>Remove from draw</button>}
                     </div>
@@ -276,8 +276,8 @@ export function Announcements() {
             <Card key={a.id}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="font-semibold text-navy-900">{a.title} {!a.published && <Badge tone="gray">Hidden</Badge>}</p>
-                  {a.body && <p className="mt-1 whitespace-pre-line text-sm text-slate-600">{a.body}</p>}
+                  <p className="font-semibold text-ink">{a.title} {!a.published && <Badge tone="gray">Hidden</Badge>}</p>
+                  {a.body && <p className="mt-1 whitespace-pre-line text-sm text-muted">{a.body}</p>}
                   <p className="mt-1 text-xs text-slate-400">{fmtDateTime(a.created_at)}</p>
                 </div>
                 {can.write && (

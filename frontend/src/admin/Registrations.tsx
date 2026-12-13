@@ -74,7 +74,7 @@ export default function Registrations() {
             {items.map((r) => (
               <tr key={r.id} className="hover:bg-paper">
                 <td className={td}>{r.employee_code}</td>
-                <td className={`${td} font-medium`}>{r.name}<div className="text-xs font-normal text-slate-500">{r.email}</div></td>
+                <td className={`${td} font-medium`}>{r.name}<div className="text-xs font-normal text-muted">{r.email}</div></td>
                 <td className={td}>{r.department}</td>
                 <td className={td}>
                   <Badge tone={statusTone(r.status)}>{humanize(r.status)}</Badge>
@@ -87,7 +87,7 @@ export default function Registrations() {
                 <td className={`${td} space-x-2 text-xs`}>
                   {editable && r.status !== 'registered' && r.ineligible_reasons.length === 0 && <button className="font-medium text-pine-600 underline" onClick={() => act(r, 'register', 'Register')}>Register</button>}
                   {editable && r.status === 'registered' && <button className="font-medium text-holly-600 underline" onClick={() => act(r, 'withdraw', 'Withdraw')}>Withdraw</button>}
-                  {editable && r.status !== 'ineligible' && <button className="font-medium text-slate-600 underline" onClick={() => act(r, 'mark_ineligible', 'Mark ineligible')}>Ineligible</button>}
+                  {editable && r.status !== 'ineligible' && <button className="font-medium text-muted underline" onClick={() => act(r, 'mark_ineligible', 'Mark ineligible')}>Ineligible</button>}
                   {can.write && event.status === 'REGISTRATION_OPEN' && r.status === 'invited' && <button className="font-medium text-navy-700 underline decoration-dotted underline-offset-4" onClick={() => resend(r)}>Resend invite</button>}
                 </td>
               </tr>
@@ -114,13 +114,13 @@ function RegistrationDetail({ eventId, r, editable, onSaved }: { eventId: number
     try { await api(`/events/${eventId}/registrations/${r.id}`, { method: 'PUT', body: edit ? { ...f, ...extra } : extra }); await onSaved(msg) }
     catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
-  const row = (k: string, v: string | null) => <div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{k}</dt><dd className="mt-0.5 whitespace-pre-line text-navy-900">{v || '-'}</dd></div>
+  const row = (k: string, v: string | null) => <div><dt className="text-[13px] font-medium text-muted">{k}</dt><dd className="mt-0.5 whitespace-pre-line text-ink">{v || '-'}</dd></div>
   return (
     <div className="space-y-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={statusTone(r.status)}>{humanize(r.status)}</Badge>
         {r.status === 'registered' && (r.email_verified ? <Badge tone="green">Email confirmed</Badge> : <Badge tone="orange">Waiting for confirmation</Badge>)}
-        <span className="text-xs text-slate-500">{r.source === 'self' ? 'Registration link' : humanize(r.source)} · {fmtDateTime(r.registered_at)}</span>
+        <span className="text-xs text-muted">{r.source === 'self' ? 'Registration link' : humanize(r.source)} · {fmtDateTime(r.registered_at)}</span>
       </div>
       {r.has_image && (
         <a href={`/api/v1/events/${eventId}/registrations/${r.id}/image`} target="_blank" rel="noreferrer" className="block">
@@ -165,7 +165,7 @@ function RegistrationDetail({ eventId, r, editable, onSaved }: { eventId: number
           )}
         </div>
       )}
-      {!editable && <p className="text-xs text-slate-500">Details are locked once assignments have been emailed.</p>}
+      {!editable && <p className="text-xs text-muted">Details are locked once assignments have been emailed.</p>}
     </div>
   )
 }

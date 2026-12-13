@@ -2,54 +2,79 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { api, fmtDate, fmtDateTime } from '../api'
 import { Alert, Button, Field, inputCls } from '../components/ui'
-import { Bee, Countdown, FlyingBee, GiftOpen, Logo, Snow, StringLights } from '../components/festive'
+import { Bee, Countdown, Logo, Snow, SuccessCheck, celebrate } from '../components/festive'
 
-export function Shell({ children, lead, countdownTo, countdownLabel, wide }: {
+export function Shell({ children, lead, countdownTo, countdownLabel, wide, hero, kicker, title, actions }: {
   children: ReactNode
   lead?: ReactNode
   countdownTo?: string | null
   countdownLabel?: string
   wide?: boolean
+  /** Illustration shown beside the title on large screens. */
+  hero?: ReactNode
+  /** Short status line above the title, with a live dot. */
+  kicker?: ReactNode
+  title?: ReactNode
+  actions?: ReactNode
 }) {
   const target = countdownTo ? new Date(countdownTo) : null
+  const onMyPage = typeof window !== 'undefined' && window.location.pathname.startsWith('/santa')
   return (
-    <div className="paper-grain min-h-full">
-      <header className="relative overflow-hidden bg-navy-900 text-white">
-        <div className="honeycomb absolute inset-0" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_0%,rgba(245,184,0,.18),transparent_55%),radial-gradient(ellipse_at_90%_100%,rgba(179,32,42,.28),transparent_50%)]" />
-        <Snow />
-        <StringLights />
-        <FlyingBee path="M-80 210 C 160 60, 380 250, 620 130 S 1020 30, 1500 170" duration={24} />
-        <FlyingBee path="M1500 90 C 1200 220, 900 40, 640 180 S 180 120, -100 60" duration={31} delay={9} size={30} />
-        <div className={`relative mx-auto ${wide ? 'max-w-5xl' : 'max-w-3xl'} px-5 pb-24 pt-14 sm:pt-16`}>
-          <a href="/" className="rise inline-block rounded-full transition hover:scale-[1.02]" aria-label="APIS Secret Santa home">
-            <Logo className="h-12 sm:h-14" />
-          </a>
-          <p className="rise rise-1 mt-6 text-xs font-semibold uppercase tracking-[0.28em] text-honey-300">Head Office &middot; Christmas 2026</p>
-          <h1 className="rise rise-2 font-display mt-2 text-4xl font-semibold leading-[1.05] sm:text-6xl">
-            Secret Santa <span className="italic text-honey-400">2026</span>
-          </h1>
-          {lead && <p className="rise rise-3 mt-4 max-w-xl text-base leading-relaxed text-navy-100">{lead}</p>}
-          {target && target.getTime() > Date.now() && (
-            <div className="rise rise-4 mt-8"><Countdown to={target} label={countdownLabel ?? 'to the gift exchange'} /></div>
-          )}
+    <div className="flex min-h-full flex-col bg-white">
+      <header className="night relative overflow-hidden text-white">
+        <Snow density={90} />
+        <div className="relative mx-auto max-w-6xl px-5 sm:px-8">
+          <div className="flex items-center justify-between gap-4 py-5">
+            <a href="/" className="rounded-lg transition hover:opacity-90" aria-label="APIS Secret Santa home"><Logo className="h-11 sm:h-12" /></a>
+            {!onMyPage && (
+              <a href="/santa" className="inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/10">My page</a>
+            )}
+          </div>
+          <div className={`grid items-center gap-10 pb-28 pt-4 sm:pt-8 ${hero ? 'lg:grid-cols-[1.05fr_.95fr] lg:pb-32' : ''}`}>
+            <div>
+              {kicker && (
+                <span className="rise inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-medium text-white ring-1 ring-white/15 backdrop-blur-sm">
+                  <i className="live-dot h-2 w-2 rounded-full bg-[#5ee19a]" />{kicker}
+                </span>
+              )}
+              <h1 className="rise rise-1 font-display mt-5 text-[44px] text-white sm:text-[60px] lg:text-[72px]">
+                {title ?? <>Secret Santa <em className="text-honey-300">2026</em></>}
+              </h1>
+              {lead && <p className="rise rise-2 mt-5 max-w-xl text-lg leading-relaxed text-white/80">{lead}</p>}
+              {actions && <div className="rise rise-3 mt-8 flex flex-wrap gap-3">{actions}</div>}
+              {target && target.getTime() > Date.now() && (
+                <div className="rise rise-4 mt-9"><Countdown to={target} label={countdownLabel ?? 'to the gift exchange'} /></div>
+              )}
+            </div>
+            {hero && <div className="rise rise-2 mx-auto hidden w-full max-w-[540px] lg:block">{hero}</div>}
+          </div>
         </div>
-        <svg className="absolute inset-x-0 bottom-[-1px] h-10 w-full text-paper" viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 40V22c60-8 90 6 150 2s80-16 140-14 90 14 150 12 70-18 130-16 100 16 160 14 80-14 140-12 90 12 150 10 60-12 130-8V40z" fill="currentColor" />
+        <svg className="absolute inset-x-0 bottom-[-1px] h-12 w-full" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 30c240 30 480 30 720 10s480-30 720 0v20H0Z" fill="#fff" />
         </svg>
       </header>
-      <main className={`relative mx-auto -mt-12 ${wide ? 'max-w-5xl' : 'max-w-3xl'} px-5 pb-12`}>{children}</main>
-      <footer className="mx-auto flex max-w-3xl flex-col items-center gap-2 px-5 pb-10 text-center text-xs text-slate-500">
-        <Bee size={26} hat={false} />
-        <p>Organised by the HR team, APIS India Limited. Questions or changes? Please contact HR.</p>
+      <main className={`relative mx-auto -mt-16 w-full flex-1 ${wide ? 'max-w-6xl' : 'max-w-3xl'} px-5 pb-16 sm:px-8`}>{children}</main>
+      <footer className="border-t border-paper-200 bg-paper">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-8 text-sm text-muted sm:flex-row sm:px-8">
+          <div className="flex items-center gap-2"><Bee size={26} hat={false} /><span>Organised by the HR team, APIS India Limited.</span></div>
+          <span>Questions or changes? Please contact HR.</span>
+        </div>
       </footer>
     </div>
   )
 }
 
+/** Primary call to action on the dark header (a link styled as a button). */
+export const ctaCls = 'group inline-flex min-h-12 items-center gap-2 rounded-full bg-holly-600 px-7 text-[15px] font-semibold text-white shadow-[0_14px_30px_-12px_rgba(200,16,46,.9)] transition duration-200 hover:-translate-y-0.5 hover:bg-holly-700 active:scale-[.97]'
+export const ghostCls = 'inline-flex min-h-12 items-center gap-2 rounded-full px-7 text-[15px] font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/10'
+export const softCls = 'inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-ink ring-1 ring-inset ring-paper-200 transition hover:bg-paper'
+export function Arrow() {
+  return <span aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-1">&rarr;</span>
+}
+
 export function Panel({ children, className = '', dark = false }: { children: ReactNode; className?: string; dark?: boolean }) {
   return (
-    <div className={`rise rounded-3xl border p-6 ${dark ? 'border-navy-800 bg-navy-900 text-white' : 'border-paper-200 bg-white'} shadow-[0_1px_0_rgba(20,33,61,.04),0_24px_48px_-28px_rgba(20,33,61,.35)] sm:p-8 ${className}`}>
+    <div className={`rise rounded-3xl p-6 ring-1 sm:p-9 ${dark ? 'night text-white ring-navy-800' : 'bg-white ring-paper-200'} shadow-[0_30px_60px_-34px_rgba(13,59,46,.4)] ${className}`}>
       {children}
     </div>
   )
@@ -70,7 +95,7 @@ export function PreferenceFields({ v, set }: { v: Prefs; set: (k: keyof Prefs, v
             <button key={c} type="button" onClick={() => {
               const list = v.gift_preference.split(/,\s*/).filter(Boolean)
               set('gift_preference', (on ? list.filter((x) => x !== c) : [...list, c]).join(', ').slice(0, 500))
-            }} className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${on ? 'border-navy-800 bg-navy-800 text-white' : 'border-[#ddd3c0] bg-white text-navy-800 hover:border-honey-500 hover:bg-honey-50'}`} aria-pressed={on}>{c}</button>
+            }} className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition duration-200 active:scale-95 ${on ? 'bg-navy-900 text-white shadow-[0_8px_18px_-10px_rgba(13,59,46,.9)]' : 'bg-white text-ink ring-1 ring-inset ring-[#cfd8d3] hover:ring-navy-600'}`} aria-pressed={on}>{on && <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" /></svg>}{c}</button>
           )
         })}
       </div>
@@ -89,7 +114,7 @@ export function PreferenceFields({ v, set }: { v: Prefs; set: (k: keyof Prefs, v
 
 export function CalendarLink() {
   return (
-    <a href="/api/v1/public/event.ics" download className="inline-flex items-center gap-2 rounded-lg border border-paper-200 bg-white px-3 py-2 text-sm font-semibold text-navy-800 transition hover:border-honey-300 hover:bg-honey-50">
+    <a href="/api/v1/public/event.ics" download className={softCls}>
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
       Add the exchange to my calendar
     </a>
@@ -111,33 +136,33 @@ export function Confirm() {
     started.current = true
     if (!token) { setError('This link is incomplete. Please open it again from your email.'); return }
     window.history.replaceState(null, '', '/confirm')
-    api<ConfirmResult>('/public/confirm', { body: { token } }).then(setRes).catch((e) => setError(e instanceof Error ? e.message : 'This link could not be used.'))
+    api<ConfirmResult>('/public/confirm', { body: { token } }).then((r) => { setRes(r); if (r.status === 'confirmed') celebrate({ big: true }) }).catch((e) => setError(e instanceof Error ? e.message : 'This link could not be used.'))
   }, [token])
   return (
     <Shell countdownTo={res?.event.event_date ? `${res.event.event_date}T00:00:00+05:30` : null}>
       <Panel className="text-center">
         {error ? (
           <>
-            <h2 className="font-display text-2xl font-semibold text-navy-900">That link did not work</h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">{error}</p>
-            <p className="mt-4 text-sm text-slate-600">Registered already? Enter your employee ID on the <a className="font-semibold underline" href="/register">registration page</a> and we will resend your email.</p>
+            <h2 className="font-display text-3xl text-ink">That link did not work</h2>
+            <p className="mx-auto mt-3 max-w-md text-muted">{error}</p>
+            <p className="mt-4 text-sm text-muted">Registered already? Enter your employee ID on the <a className="font-semibold underline" href="/register">registration page</a> and we will resend your email.</p>
           </>
         ) : !res ? (
           <div className="mx-auto max-w-xs space-y-3 py-6"><div className="skeleton mx-auto h-24 w-24 rounded-full" /><div className="skeleton h-5 rounded" /><div className="skeleton h-4 rounded" /></div>
         ) : (
           <>
-            <GiftOpen />
-            <h2 className="font-display mt-2 text-3xl font-semibold text-navy-900">{res.status === 'confirmed' ? `You're in the draw, ${res.name}` : `Already confirmed, ${res.name}`}</h2>
-            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-slate-600">
-              Your email is confirmed. {res.event.assignment_release_at ? <>On <strong className="text-navy-900">{fmtDateTime(res.event.assignment_release_at)}</strong> your Golden Gift unlocks: the colleague you are buying for.</> : 'After the draw your Golden Gift unlocks: the colleague you are buying for.'} We will email you when it is ready.
+            <SuccessCheck />
+            <h2 className="font-display mt-5 text-4xl text-ink">{res.status === 'confirmed' ? `You're in the draw, ${res.name}` : `Already confirmed, ${res.name}`}</h2>
+            <p className="mx-auto mt-3 max-w-md leading-relaxed text-muted">
+              Your email is confirmed. {res.event.assignment_release_at ? <>On <strong className="text-ink">{fmtDateTime(res.event.assignment_release_at)}</strong> your Golden Gift unlocks: the colleague you are buying for.</> : 'After the draw your Golden Gift unlocks: the colleague you are buying for.'} We will email you when it is ready.
             </p>
-            <dl className="mx-auto mt-6 grid max-w-sm grid-cols-2 gap-3 text-left text-sm">
+            <dl className="mx-auto mt-7 grid max-w-lg gap-3 text-left text-sm sm:grid-cols-3">
               {[['Gift exchange', fmtDate(res.event.event_date)], ['Budget', res.event.gift_budget], ['Venue', res.event.venue]].filter(([, v]) => v && v !== '-').map(([k, v]) => (
-                <div key={k} className="rounded-xl border border-paper-200 bg-paper p-3"><dt className="text-xs text-slate-500">{k}</dt><dd className="font-semibold text-navy-900">{v}</dd></div>
+                <div key={k} className="rounded-2xl bg-paper p-4"><dt className="text-[13px] text-muted">{k}</dt><dd className="mt-0.5 font-semibold text-ink">{v}</dd></div>
               ))}
             </dl>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <a href="/santa" className="inline-flex items-center rounded-xl bg-holly-600 px-6 py-3 font-semibold text-white transition hover:bg-holly-700">Open my Secret Santa page</a>
+            <div className="mt-7 flex flex-wrap justify-center gap-3">
+              <a href="/santa" className={ctaCls}>Open my Secret Santa page <Arrow /></a>
               {res.event.event_date && <CalendarLink />}
             </div>
           </>
@@ -164,11 +189,11 @@ export function FeedbackPage() {
 
   const choice = (k: 'exchanged_gift' | 'budget_ok' | 'participate_next_year', label: string) => (
     <fieldset>
-      <legend className="mb-2 text-sm font-semibold text-navy-900">{label}</legend>
+      <legend className="mb-2 text-sm font-semibold text-ink">{label}</legend>
       <div className="flex gap-2">
         {[true, false].map((v) => (
           <button key={String(v)} type="button" aria-pressed={f[k] === v} onClick={() => setF({ ...f, [k]: v })}
-            className={`rounded-full border px-5 py-1.5 text-sm font-semibold transition ${f[k] === v ? 'border-navy-800 bg-navy-800 text-white' : 'border-[#ddd3c0] bg-white text-navy-800 hover:border-honey-500'}`}>{v ? 'Yes' : 'No'}</button>
+            className={`min-h-10 rounded-full px-6 text-sm font-semibold transition active:scale-95 ${f[k] === v ? 'bg-navy-900 text-white' : 'bg-white text-ink ring-1 ring-inset ring-[#cfd8d3] hover:ring-navy-600'}`}>{v ? 'Yes' : 'No'}</button>
         ))}
       </div>
     </fieldset>
@@ -179,24 +204,24 @@ export function FeedbackPage() {
       <Panel>
         {error ? <Alert tone="error">{error}</Alert> : !info ? <div className="skeleton h-40 rounded-xl" /> : done ? (
           <div className="py-4 text-center">
-            <GiftOpen />
-            <h2 className="font-display mt-2 text-3xl font-semibold text-navy-900">Thank you, {info.name}</h2>
-            <p className="mt-2 text-sm text-slate-600">Your feedback is saved. Merry Christmas from the HR team.</p>
+            <SuccessCheck />
+            <h2 className="font-display mt-5 text-4xl text-ink">Thank you, {info.name}</h2>
+            <p className="mt-3 text-muted">Your feedback is saved. Merry Christmas from the HR team.</p>
           </div>
         ) : (
           <form className="space-y-6" onSubmit={async (e) => {
             e.preventDefault()
             setBusy(true)
-            try { await api('/public/feedback', { body: { token, ...f } }); setDone(true) } catch (e2) { setError(e2 instanceof Error ? e2.message : String(e2)) } finally { setBusy(false) }
+            try { await api('/public/feedback', { body: { token, ...f } }); setDone(true); celebrate() } catch (e2) { setError(e2 instanceof Error ? e2.message : String(e2)) } finally { setBusy(false) }
           }}>
-            <h2 className="font-display text-2xl font-semibold text-navy-900">How was it, {info.name}?</h2>
+            <h2 className="font-display text-4xl text-ink">How was it, {info.name}?</h2>
             <fieldset>
-              <legend className="mb-2 text-sm font-semibold text-navy-900">Your overall experience</legend>
+              <legend className="mb-2 text-sm font-semibold text-ink">Your overall experience</legend>
               <div className="flex gap-1" role="radiogroup">
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button key={n} type="button" role="radio" aria-checked={f.rating === n} aria-label={`${n} of 5`} onClick={() => setF({ ...f, rating: n })}
                     className="p-1 transition hover:scale-110">
-                    <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" fill={f.rating && n <= f.rating ? '#f5b800' : '#f1e9da'} stroke={f.rating && n <= f.rating ? '#d99a00' : '#ddd3c0'} /></svg>
+                    <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" fill={f.rating && n <= f.rating ? '#f5b800' : '#eef2f0'} stroke={f.rating && n <= f.rating ? '#c98f00' : '#cfd8d3'} /></svg>
                   </button>
                 ))}
               </div>

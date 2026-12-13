@@ -2,11 +2,36 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { useNavigate, useSearchParams } from 'react-router'
 import { ApiError, api, fmtDate, fmtDateTime, setCsrf } from '../api'
 import { Buzzy, BuzzySays } from '../components/buzzy'
-import { Countdown } from '../components/festive'
+import { motion } from 'motion/react'
+import { GoldenBox, celebrate } from '../components/festive'
 import { Alert, Button, Field, inputCls } from '../components/ui'
 import { CalendarLink, Panel, PreferenceFields, Shell, type Prefs } from './EmployeePages'
 import { PhotoPicker } from './PhotoPicker'
-import { RULES, Timeline, istMidnight } from './Welcome'
+import { RULES, RuleIcon, Timeline, istMidnight } from './Welcome'
+
+const h3 = 'font-display text-3xl text-ink'
+
+/** Ring that fills as the draw gets closer (over the last 14 days), with days and hours inside. */
+function DrawRing({ to }: { to: string }) {
+  const ms = Math.max(0, new Date(to).getTime() - Date.now())
+  const days = Math.floor(ms / 86400000)
+  const hours = Math.floor((ms % 86400000) / 3600000)
+  const frac = Math.min(1, Math.max(0.04, 1 - ms / (14 * 86400000)))
+  const c = 2 * Math.PI * 74
+  return (
+    <div className="relative mx-auto h-[170px] w-[170px]" role="img" aria-label={`${days} days ${hours} hours until the draw`}>
+      <svg width="170" height="170" viewBox="0 0 170 170" className="-rotate-90">
+        <circle cx="85" cy="85" r="74" stroke="#e3e8e5" strokeWidth="12" fill="none" />
+        <motion.circle cx="85" cy="85" r="74" stroke="#1d6b52" strokeWidth="12" fill="none" strokeLinecap="round" strokeDasharray={c}
+          initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - frac) }} transition={{ duration: 1.6, ease: [.2, .8, .2, 1], delay: .3 }} />
+      </svg>
+      <div className="absolute inset-0 grid place-content-center text-center">
+        <b className="font-display block whitespace-nowrap text-[34px] text-ink">{days}d {hours}h</b>
+        <span className="mx-auto mt-1 block max-w-[100px] text-[13px] leading-tight text-muted">to the draw</span>
+      </div>
+    </div>
+  )
+}
 
 interface Me {
   employee: { name: string; first_name: string; department: string | null; employee_code: string; email_masked: string | null }
@@ -83,11 +108,11 @@ function RequestLink() {
     }}>
       <BuzzySays mood="wave">Your page opens from the link in your Secret Santa emails. Lost it? Enter your employee ID and I will send a fresh one.</BuzzySays>
       <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-[200px] flex-1"><Field label="Employee ID"><input className={`${inputCls} uppercase`} required value={code} onChange={(e) => setCode(e.target.value)} /></Field></div>
-        <Button type="submit" busy={busy}>Email me my link</Button>
+        <div className="min-w-[200px] flex-1"><Field label="Employee ID"><input className={`${inputCls} min-h-12 font-semibold tracking-wider`} required value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} /></Field></div>
+        <Button type="submit" busy={busy} className="min-h-12">Email me my link</Button>
       </div>
-      {msg && <p className="text-sm font-semibold text-pine-700" role="status">{msg}</p>}
-      <p className="text-xs text-slate-500">Not registered yet? <a className="font-semibold underline" href="/register">Join here</a>.</p>
+      {msg && <Alert tone="success">{msg}</Alert>}
+      <p className="text-sm text-muted">Not registered yet? <a className="font-semibold underline" href="/register">Join here</a>.</p>
     </form>
   )
 }
@@ -108,21 +133,28 @@ export default function MyPage() {
 
   if (error) return <Shell><Panel><Alert tone="error">{error}</Alert></Panel></Shell>
   if (me === undefined) return <Shell><Panel><div className="skeleton h-48 rounded-xl" /></Panel></Shell>
-  if (me === null) return <Shell lead="Your personal Secret Santa page."><Panel><RequestLink /></Panel></Shell>
+  if (me === null) return <Shell title="My Secret Santa page" lead="Your personal page: your status, your gift hints and, after the draw, your Golden Gift."><Panel><RequestLink /></Panel></Shell>
 
   const ev = me.event
   const countdownTo = me.stage === 'waiting' && ev.assignment_release_at ? ev.assignment_release_at : istMidnight(ev.event_date)
   return (
     <Shell wide countdownTo={countdownTo} countdownLabel={me.stage === 'waiting' && ev.assignment_release_at ? 'to the draw' : 'to the gift exchange'}
-      lead={<>Hello <strong className="text-white">{me.employee.first_name}</strong>. This is your own page: only you can see it.</>}>
+      title={<>Hello {me.employee.first_name}</>}
+      kicker={{ not_registered: 'Not registered', confirm_email: 'Almost in: confirm your email', waiting: 'You are in the draw', not_in_draw: 'Not in this year\'s draw', revealed: 'Your Golden Gift is open', completed: 'Thank you for taking part' }[me.stage]}
+      lead="This is your own Secret Santa page. Only you can see it.">
       <div className="space-y-6">
-        <Panel><Timeline event={ev} current={STAGE_STEP[me.stage]} /></Panel>
+        <Panel>
+          <h3 className="text-lg font-semibold text-ink">Your journey</h3>
+          <div className="mt-7"><Timeline event={ev} current={STAGE_STEP[me.stage]} /></div>
+        </Panel>
         {me.announcements.length > 0 && (
           <Panel>
-            <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-holly-600">From the HR team</h3>
-            <ul className="mt-3 divide-y divide-paper-200">
-              {me.announcements.map((a) => (
-                <li key={a.id} className="py-3"><p className="font-semibold text-navy-900">{a.title}</p>{a.body && <p className="mt-1 whitespace-pre-line text-sm text-slate-600">{a.body}</p>}<p className="mt-1 text-xs text-slate-400">{fmtDateTime(a.created_at)}</p></li>
+            <div className="flex items-center gap-3"><RuleIcon d="M3 11l18-8v18L3 13zM7 12v7" /><h3 className="text-lg font-semibold text-ink">From the HR team</h3></div>
+            <ul className="mt-4 space-y-3">
+              {me.announcements.map((a, i) => (
+                <motion.li key={a.id} className="rounded-2xl bg-paper p-4" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * .06 }}>
+                  <p className="font-semibold text-ink">{a.title}</p>{a.body && <p className="mt-1 whitespace-pre-line text-[15px] text-muted">{a.body}</p>}<p className="mt-2 text-xs text-slate-400">{fmtDateTime(a.created_at)}</p>
+                </motion.li>
               ))}
             </ul>
           </Panel>
@@ -132,7 +164,7 @@ export default function MyPage() {
         <StageView me={me} reload={load} setMe={setMe} />
         <Details me={me} />
         <div className="flex justify-center">
-          <button className="text-xs font-semibold text-slate-500 underline underline-offset-4" onClick={async () => { await api('/portal/logout', { method: 'POST' }); setCsrf(null); setMe(null) }}>Sign out on this device</button>
+          <button className="rounded-full px-4 py-2 text-sm font-semibold text-muted transition hover:bg-paper hover:text-ink" onClick={async () => { await api('/portal/logout', { method: 'POST' }); setCsrf(null); setMe(null) }}>Sign out on this device</button>
         </div>
       </div>
     </Shell>
@@ -153,19 +185,19 @@ function StageView({ me, reload, setMe }: { me: Me; reload: () => void; setMe: (
       return (
         <>
           <Panel>
-            <div className="grid items-center gap-6 md:grid-cols-[auto_1fr]">
-              <Buzzy mood="wait" size={150} className="mx-auto" />
+            <div className="grid items-center gap-8 md:grid-cols-[auto_1fr]">
+              {ev(me).assignment_release_at && new Date(ev(me).assignment_release_at!).getTime() > Date.now()
+                ? <DrawRing to={ev(me).assignment_release_at!} />
+                : <Buzzy mood="wait" size={150} className="mx-auto" />}
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-pine-700">You are in the draw</p>
-                <h2 className="font-display mt-1 text-3xl font-semibold text-navy-900">The waiting room</h2>
-                <p className="mt-2 leading-relaxed text-slate-600">
+                <span className="inline-flex items-center gap-2 rounded-full bg-pine-50 px-3 py-1 text-sm font-semibold text-pine-700"><i className="h-2 w-2 rounded-full bg-pine-600" />You are in the draw</span>
+                <h2 className="font-display mt-3 text-4xl text-ink">The waiting room</h2>
+                <p className="mt-3 text-[17px] leading-relaxed text-muted">
                   {ev(me).assignment_release_at
-                    ? <>Names are drawn at random. Your Golden Gift unlocks on <strong className="text-navy-900">{fmtDateTime(ev(me).assignment_release_at)}</strong>, and we will email you the moment it is ready.</>
+                    ? <>Names are drawn at random. Your Golden Gift unlocks on <strong className="text-ink">{fmtDateTime(ev(me).assignment_release_at)}</strong>, and we will email you the moment it is ready.</>
                     : 'Names are drawn at random after registration closes. We will email you the moment your Golden Gift is ready.'}
                 </p>
-                {ev(me).assignment_release_at && new Date(ev(me).assignment_release_at!).getTime() > Date.now() && (
-                  <div className="mt-5 inline-block rounded-2xl bg-navy-900 px-5 py-4"><Countdown to={new Date(ev(me).assignment_release_at!)} label="until your Golden Gift" /></div>
-                )}
+                {ev(me).event_date && <div className="mt-5"><CalendarLink /></div>}
               </div>
             </div>
           </Panel>
@@ -180,7 +212,7 @@ function StageView({ me, reload, setMe }: { me: Me; reload: () => void; setMe: (
     case 'completed':
       return (
         <>
-          <Panel><div className="grid items-center gap-6 md:grid-cols-[auto_1fr]"><Buzzy mood="sleep" size={130} className="mx-auto" /><div><h2 className="font-display text-3xl font-semibold text-navy-900">That's a wrap!</h2><p className="mt-2 text-slate-600">Thank you for making Christmas at APIS a little more magical.</p></div></div></Panel>
+          <Panel><div className="grid items-center gap-6 md:grid-cols-[auto_1fr]"><Buzzy mood="sleep" size={130} className="mx-auto" /><div><h2 className="font-display text-4xl text-ink">That's a wrap!</h2><p className="mt-3 text-lg text-muted">Thank you for making Christmas at APIS a little more magical.</p></div></div></Panel>
           {me.assignment_available && <Revealed me={me} setMe={setMe} quiet />}
           {me.feedback_open && <FeedbackCard me={me} reload={reload} />}
         </>
@@ -203,21 +235,23 @@ function EventDay({ me }: { me: Me }) {
     <Panel dark className="relative overflow-hidden">
       <div className="grid items-center gap-6 md:grid-cols-[1fr_auto]">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-honey-300">Gift exchange day</p>
-          <h2 className="font-display mt-2 text-4xl font-semibold sm:text-5xl">Today is the day, {me.employee.first_name}!</h2>
-          <div className="mt-5 flex flex-wrap gap-3">
-            {e.event_time && <div className="rounded-2xl bg-white/10 px-4 py-3"><p className="text-xs uppercase tracking-[0.18em] text-navy-100">Time</p><p className="font-display text-2xl font-semibold text-honey-300">{e.event_time}</p></div>}
-            {e.venue && <div className="rounded-2xl bg-white/10 px-4 py-3"><p className="text-xs uppercase tracking-[0.18em] text-navy-100">Where</p><p className="font-display text-2xl font-semibold text-honey-300">{e.venue}</p></div>}
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-medium ring-1 ring-white/15"><i className="live-dot h-2 w-2 rounded-full bg-[#5ee19a]" />Gift exchange day</span>
+          <h2 className="font-display mt-4 text-5xl sm:text-6xl">Today is the day, {me.employee.first_name}!</h2>
+          <div className="mt-6 flex flex-wrap gap-3">
+            {e.event_time && <div className="rounded-2xl bg-white/10 px-5 py-3.5 ring-1 ring-white/10"><p className="text-sm text-white/70">Time</p><p className="text-2xl font-bold text-honey-300">{e.event_time}</p></div>}
+            {e.venue && <div className="rounded-2xl bg-white/10 px-5 py-3.5 ring-1 ring-white/10"><p className="text-sm text-white/70">Where</p><p className="text-2xl font-bold text-honey-300">{e.venue}</p></div>}
           </div>
-          <ul className="mt-6 space-y-2" aria-label="Before the exchange">
-            {checks.map(([t, ok]) => (
-              <li key={t} className="flex items-start gap-3 text-sm">
-                <span aria-hidden="true" className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${ok ? 'bg-pine-600 text-white' : 'border border-white/40 text-transparent'}`}>✓</span>
-                <span className={ok ? 'text-white' : 'text-navy-100'}>{t}<span className="sr-only">{ok ? ' (done)' : ' (to do)'}</span></span>
-              </li>
+          <ul className="mt-7 space-y-3" aria-label="Before the exchange">
+            {checks.map(([t, ok], i) => (
+              <motion.li key={t} className="flex items-start gap-3 text-[15px]" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: .3 + i * .1 }}>
+                <span aria-hidden="true" className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${ok ? 'bg-[#5ee19a] text-navy-950' : 'ring-[1.5px] ring-white/40'}`}>
+                  {ok && <svg width="13" height="13" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="3.2" fill="none" strokeLinecap="round" /></svg>}
+                </span>
+                <span className={ok ? 'text-white' : 'text-white/70'}>{t}<span className="sr-only">{ok ? ' (done)' : ' (to do)'}</span></span>
+              </motion.li>
             ))}
           </ul>
-          {!r?.gift_dropped && <p className="mt-4 text-sm text-honey-300">Your gift has not reached the desk yet. Please hand it in before the exchange so nobody is left out.</p>}
+          {!r?.gift_dropped && <p className="mt-5 rounded-xl bg-honey-300/15 px-4 py-3 text-sm text-honey-300">Your gift has not reached the desk yet. Please hand it in before the exchange so nobody is left out.</p>}
         </div>
         <Buzzy mood="cheer" size={170} className="mx-auto" />
       </div>
@@ -235,23 +269,23 @@ function SantaReveal({ me }: { me: Me }) {
       <div className="grid items-center gap-6 md:grid-cols-[auto_1fr]">
         <Buzzy mood={santa ? 'cheer' : 'think'} size={120} className="mx-auto" />
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-holly-600">The big reveal</p>
+          <span className="inline-flex rounded-full bg-holly-50 px-3 py-1 text-sm font-semibold text-holly-700">The big reveal</span>
           {santa ? (
-            <>
-              <p className="mt-1 text-slate-600">Your Secret Santa was</p>
-              <h2 className="font-display mt-1 text-4xl font-semibold text-navy-900">{santa.santa_name}</h2>
-              <p className="mt-1 text-slate-600">{[santa.santa_designation, santa.santa_department].filter(Boolean).join(' · ')}</p>
-              <p className="mt-4 text-sm text-slate-600">Why not stop by and say thank you, {me.employee.first_name}?</p>
-            </>
+            <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .5 }}>
+              <p className="mt-3 text-muted">Your Secret Santa was</p>
+              <h2 className="font-display mt-1 text-5xl text-ink">{santa.santa_name}</h2>
+              <p className="mt-2 text-muted">{[santa.santa_designation, santa.santa_department].filter(Boolean).join(', ')}</p>
+              <p className="mt-4 text-[15px] text-muted">Why not stop by and say thank you, {me.employee.first_name}?</p>
+            </motion.div>
           ) : (
             <>
-              <h2 className="font-display mt-1 text-3xl font-semibold text-navy-900">Who was your Secret Santa?</h2>
-              <p className="mt-2 text-slate-600">The HR team has opened the reveal. Only you can see your own Santa.</p>
+              <h2 className="font-display mt-3 text-4xl text-ink">Who was your Secret Santa?</h2>
+              <p className="mt-2 text-muted">The HR team has opened the reveal. Only you can see your own Santa.</p>
               {error && <div className="mt-3"><Alert tone="error">{error}</Alert></div>}
               <div className="mt-4">
                 <Button busy={busy} onClick={async () => {
                   setBusy(true)
-                  try { setSanta(await api<MySanta>('/portal/my-santa')) } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+                  try { setSanta(await api<MySanta>('/portal/my-santa')); celebrate() } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
                 }}>Reveal my Secret Santa</Button>
               </div>
             </>
@@ -278,21 +312,23 @@ function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?
     if (skip || reduced) { setPhase('open'); return }
     setPhase('opening')
     api<Match>('/portal/assignment').then(setMatch).catch((e) => setError(e instanceof Error ? e.message : String(e)))
+    setTimeout(() => celebrate({ y: 0.45, big: true }), 450)
     setTimeout(() => setPhase('open'), 1300)
   }
 
   if (phase !== 'open')
     return (
-      <Panel dark className="overflow-hidden text-center">
-        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-honey-300">Your match is ready</p>
-        <h2 className="font-display mt-2 text-3xl font-semibold sm:text-4xl">Your Golden Gift</h2>
+      <Panel dark className="overflow-hidden py-12 text-center">
+        <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-medium ring-1 ring-white/15"><i className="live-dot h-2 w-2 rounded-full bg-[#5ee19a]" />Your match is ready</span>
+        <h2 className="font-display mt-4 text-5xl sm:text-6xl">Your Golden Gift</h2>
+        <p className="mt-3 text-lg text-white/75">{phase === 'opening' ? 'Opening...' : 'Tap the gift to see who you are surprising this Christmas.'}</p>
         <button type="button" onClick={() => open()} disabled={phase === 'opening'} aria-label="Open my Golden Gift"
-          className={`relative mx-auto mt-6 block h-56 w-56 ${phase === 'opening' ? 'gift-opening' : ''}`}>
-          {/* The shake is on the artwork, not the button, so the tap target stays still. */}
-          <span className={`block h-full w-full ${phase === 'opening' ? '' : 'gift-idle'}`}><GoldenGiftArt /></span>
+          className={`relative mx-auto mt-6 grid h-72 w-72 cursor-pointer place-items-center rounded-full focus-visible:outline-offset-8 ${phase === 'opening' ? 'gift-opening' : ''}`}>
+          <span className="gg-rays pointer-events-none absolute -inset-12 opacity-70" aria-hidden="true" />
+          {/* The bob is on the artwork, not the button, so the tap target stays still. */}
+          <span className={`relative block transition-transform duration-300 hover:scale-105 ${phase === 'opening' ? '' : 'gift-idle'}`}><GoldenBox size={230} /></span>
         </button>
-        <p className="mt-4 text-navy-100">{phase === 'opening' ? 'Opening...' : 'Tap the gift to see who you are surprising this Christmas.'}</p>
-        <button type="button" className="mt-3 text-xs font-semibold text-navy-100/80 underline underline-offset-4" onClick={() => open(true)}>Skip the animation</button>
+        <div><button type="button" className="mt-4 rounded-full px-4 py-2 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white" onClick={() => open(true)}>Skip the animation</button></div>
       </Panel>
     )
 
@@ -300,21 +336,27 @@ function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?
     <>
       <Panel className="card-up overflow-hidden">
         {error ? <Alert tone="error">{error}</Alert> : !match ? <div className="skeleton h-40 rounded-xl" /> : (
-          <div className="grid gap-6 md:grid-cols-[1fr_220px]">
+          <div className="grid gap-8 md:grid-cols-[1fr_240px]">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-holly-600">You are the Secret Santa for</p>
-              <h2 className="font-display mt-2 text-4xl font-semibold text-navy-900 sm:text-5xl">{match.recipient_name}</h2>
-              <p className="mt-1 text-slate-600">{[match.recipient_designation, match.recipient_department].filter(Boolean).join(' · ')}</p>
-              <dl className="mt-6 space-y-3 text-sm">
-                {([['Would enjoy', match.gift_preference], ['Interests', match.interests], ['Wishlist', match.wishlist]] as const).filter(([, v]) => v).map(([k, v]) => (
-                  <div key={k}><dt className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{k}</dt><dd className="mt-0.5 whitespace-pre-line text-navy-900">{v}</dd></div>
+              <p className="text-[15px] font-semibold text-holly-600">You are the Secret Santa for</p>
+              <h2 className="font-display mt-2 text-5xl text-ink sm:text-6xl">{match.recipient_name}</h2>
+              <p className="mt-2 text-lg text-muted">{[match.recipient_designation, match.recipient_department].filter(Boolean).join(', ')}</p>
+              <dl className="mt-7 grid gap-3 sm:grid-cols-2">
+                {([['Would enjoy', match.gift_preference], ['Interests', match.interests], ['Wishlist', match.wishlist], ['Budget', ev(me).gift_budget]] as const).filter(([, v]) => v).map(([k, v], i) => (
+                  <motion.div key={k} className="rounded-2xl bg-paper p-4" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .25 + i * .08 }}>
+                    <dt className="text-[13px] text-muted">{k}</dt><dd className="mt-0.5 whitespace-pre-line font-semibold text-ink">{v}</dd>
+                  </motion.div>
                 ))}
-                {match.avoid && <div className="rounded-xl border border-holly-600/20 bg-holly-50 p-3"><dt className="text-xs font-semibold uppercase tracking-[0.14em] text-holly-700">Please avoid</dt><dd className="mt-0.5 whitespace-pre-line text-navy-900">{match.avoid}</dd></div>}
-                {!match.gift_preference && !match.interests && !match.wishlist && !match.avoid && <p className="text-slate-500">No hints this time. A thoughtful surprise it is!</p>}
+                {match.avoid && (
+                  <motion.div className="rounded-2xl bg-holly-50 p-4 ring-1 ring-holly-600/15 sm:col-span-2" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .6 }}>
+                    <dt className="text-[13px] font-semibold text-holly-700">Please avoid</dt><dd className="mt-0.5 whitespace-pre-line font-semibold text-ink">{match.avoid}</dd>
+                  </motion.div>
+                )}
+                {!match.gift_preference && !match.interests && !match.wishlist && !match.avoid && <p className="text-muted sm:col-span-2">No hints this time. A thoughtful surprise it is!</p>}
               </dl>
             </div>
             <div className="space-y-4">
-              {match.has_image && <figure><img src="/api/v1/portal/assignment/image" alt={`Gift idea shared by ${match.recipient_name}`} className="w-full rounded-2xl border border-paper-200 object-cover" /><figcaption className="mt-1 text-xs text-slate-500">A gift idea they shared</figcaption></figure>}
+              {match.has_image && <figure><img src="/api/v1/portal/assignment/image" alt={`Gift idea shared by ${match.recipient_name}`} className="w-full rounded-2xl object-cover ring-1 ring-paper-200" /><figcaption className="mt-1.5 text-[13px] text-muted">A gift idea they shared</figcaption></figure>}
               <BuzzySays mood="shush" size={70}>Keep it secret!</BuzzySays>
             </div>
           </div>
@@ -325,26 +367,6 @@ function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?
   )
 }
 
-function GoldenGiftArt() {
-  return (
-    <svg viewBox="0 0 200 200" className="h-full w-full overflow-visible" aria-hidden="true">
-      <g className="gg-glow" opacity="0">
-        <g className="gg-rays">{Array.from({ length: 12 }, (_, i) => <path key={i} d="M100 100 L96 0 L104 0 Z" fill="#f8c51f" opacity=".35" transform={`rotate(${i * 30} 100 100)`} />)}</g>
-        <circle cx="100" cy="100" r="46" fill="#fff3c4" opacity=".7" />
-      </g>
-      <rect x="45" y="92" width="110" height="80" rx="6" fill="#e7ad36" stroke="#c98719" strokeWidth="3" />
-      <rect x="92" y="92" width="16" height="80" fill="#a52f45" />
-      <path d="M45 120h110" stroke="#c98719" strokeWidth="2" opacity=".5" />
-      <g className="gg-lid">
-        <rect x="36" y="72" width="128" height="24" rx="5" fill="#f5b800" stroke="#c98719" strokeWidth="3" />
-        <rect x="92" y="72" width="16" height="24" fill="#a52f45" />
-        <path d="M100 72c-14-26-40-22-28-4M100 72c14-26 40-22 28-4" stroke="#a52f45" strokeWidth="7" fill="none" strokeLinecap="round" />
-      </g>
-      <path d="M30 60l3 6 6 3-6 3-3 6-3-6-6-3 6-3zM168 44l2 4 4 2-4 2-2 4-2-4-4-2 4-2zM160 150l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#fff3c4" />
-    </svg>
-  )
-}
-
 function GiftReady({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
   const [busy, setBusy] = useState(false)
   const ready = me.registration?.gift_ready
@@ -352,16 +374,16 @@ function GiftReady({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
     <Panel>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h3 className="font-display text-2xl font-semibold text-navy-900">{me.registration?.gift_dropped ? 'Gift received at the desk' : ready ? 'Gift ready. Well done!' : 'Got your gift?'}</h3>
-          <p className="mt-1 text-sm text-slate-600">
+          <h3 className={h3}>{me.registration?.gift_dropped ? 'Gift received at the desk' : ready ? 'Gift ready. Well done!' : 'Got your gift?'}</h3>
+          <p className="mt-2 text-[15px] text-muted">
             {me.registration?.gift_dropped ? 'HR has your gift. See you at the exchange!' : ready ? 'Remember to drop it at the collection point before the exchange.'
-              : <>Once it is bought and wrapped, let us know. {ev(me).gift_budget && <>Budget: <strong className="text-navy-900">{ev(me).gift_budget}</strong>.</>}</>}
+              : <>Once it is bought and wrapped, let us know. {ev(me).gift_budget && <>Budget: <strong className="text-ink">{ev(me).gift_budget}</strong>.</>}</>}
           </p>
         </div>
         {!me.registration?.gift_dropped && (
           <Button variant={ready ? 'secondary' : 'success'} busy={busy} onClick={async () => {
             setBusy(true)
-            try { setMe(await api<Me>('/portal/gift-ready', { body: { ready: !ready } })) } finally { setBusy(false) }
+            try { setMe(await api<Me>('/portal/gift-ready', { body: { ready: !ready } })); if (!ready) celebrate() } finally { setBusy(false) }
           }}>{ready ? 'Not ready after all' : 'My gift is ready'}</Button>
         )}
       </div>
@@ -388,24 +410,24 @@ function WishesEditor({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
     <Panel>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="font-display text-2xl font-semibold text-navy-900">Your gift hints</h3>
-          <p className="text-sm text-slate-600">You can change these until the draw is sent out.</p>
+          <h3 className={h3}>Your gift hints</h3>
+          <p className="mt-1 text-[15px] text-muted">You can change these until the draw is sent out.</p>
         </div>
         {!open && <Button variant="secondary" onClick={() => setOpen(true)}>Edit hints</Button>}
       </div>
       {!open ? (
-        <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+        <dl className="mt-5 grid gap-3 text-[15px] sm:grid-cols-2">
           {([['Would enjoy', r.gift_preference], ['Interests', r.interests], ['Please avoid', r.avoid], ['Wishlist', r.wishlist]] as const).map(([k, val]) => (
-            <div key={k} className="rounded-xl border border-paper-200 bg-paper p-3"><dt className="text-xs text-slate-500">{k}</dt><dd className="mt-0.5 whitespace-pre-line text-navy-900">{val || '—'}</dd></div>
+            <div key={k} className={`rounded-2xl p-4 ${k === 'Please avoid' && val ? 'bg-holly-50' : 'bg-paper'}`}><dt className="text-[13px] text-muted">{k}</dt><dd className="mt-0.5 whitespace-pre-line font-semibold text-ink">{val || <span className="font-normal text-slate-400">Not added</span>}</dd></div>
           ))}
-          {r.has_image && <div className="rounded-xl border border-paper-200 bg-paper p-3 sm:col-span-2"><dt className="text-xs text-slate-500">Gift picture</dt><dd className="mt-2"><img src="/api/v1/portal/my-image" alt="Your gift picture" className="h-28 rounded-lg object-cover" /></dd></div>}
+          {r.has_image && <div className="rounded-2xl bg-paper p-4 sm:col-span-2"><dt className="text-[13px] text-muted">Gift picture</dt><dd className="mt-2"><img src="/api/v1/portal/my-image" alt="Your gift picture" className="h-28 rounded-lg object-cover" /></dd></div>}
         </dl>
       ) : (
         <form className="mt-5" onSubmit={save}>
           <PreferenceFields v={v} set={(k, val) => setV({ ...v, [k]: val })} />
           <div className="mt-4"><PhotoPicker value={photo} onChange={(p) => { setPhoto(p); if (p) setRemovePhoto(false) }} /></div>
           {r.has_image && !photo && (
-            <label className="mt-3 flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={removePhoto} onChange={(e) => setRemovePhoto(e.target.checked)} /> Remove my current picture</label>
+            <label className="mt-3 flex items-center gap-2 text-sm text-muted"><input type="checkbox" checked={removePhoto} onChange={(e) => setRemovePhoto(e.target.checked)} /> Remove my current picture</label>
           )}
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <Button type="submit" variant="success" busy={busy}>Save hints</Button>
@@ -413,7 +435,7 @@ function WishesEditor({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
           </div>
         </form>
       )}
-      {msg && <p className="mt-3 text-sm font-semibold text-pine-700" role="status">{msg}</p>}
+      {msg && <div className="mt-4"><Alert tone="success">{msg}</Alert></div>}
     </Panel>
   )
 }
@@ -422,9 +444,9 @@ function Withdraw({ setMe }: { setMe: (m: Me) => void }) {
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
   return (
-    <div className="text-center text-sm text-slate-500">
-      {!sure ? <button className="underline underline-offset-4" onClick={() => setSure(true)}>I can no longer take part</button> : (
-        <span className="inline-flex flex-wrap items-center justify-center gap-3">
+    <div className="text-center text-sm text-muted">
+      {!sure ? <button className="rounded-full px-4 py-2 font-semibold transition hover:bg-paper hover:text-ink" onClick={() => setSure(true)}>I can no longer take part</button> : (
+        <span className="inline-flex flex-wrap items-center justify-center gap-3 rounded-2xl bg-paper p-4">
           Withdraw from Secret Santa? You can join again while registration is open.
           <Button variant="danger" busy={busy} onClick={async () => { setBusy(true); try { setMe(await api<Me>('/portal/withdraw', { method: 'POST' })) } finally { setBusy(false) } }}>Withdraw</Button>
           <Button variant="secondary" onClick={() => setSure(false)}>Keep me in</Button>
@@ -442,16 +464,16 @@ function Details({ me }: { me: Me }) {
     <Panel>
       <div className="grid gap-6 md:grid-cols-2">
         <div>
-          <h3 className="font-display text-xl font-semibold text-navy-900">The details</h3>
-          <dl className="mt-3 divide-y divide-paper-200 text-sm">
-            {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2.5"><dt className="text-slate-500">{k}</dt><dd className="text-right font-semibold text-navy-900">{v}</dd></div>)}
+          <h3 className={h3}>The details</h3>
+          <dl className="mt-4 divide-y divide-paper-200 text-[15px]">
+            {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-3"><dt className="text-muted">{k}</dt><dd className="text-right font-semibold text-ink">{v}</dd></div>)}
           </dl>
-          {e.instructions && <p className="mt-3 whitespace-pre-line text-sm text-slate-600">{e.instructions}</p>}
-          {e.event_date && <div className="mt-4"><CalendarLink /></div>}
+          {e.instructions && <p className="mt-4 whitespace-pre-line rounded-2xl bg-paper p-4 text-[15px] text-ink">{e.instructions}</p>}
+          {e.event_date && <div className="mt-5"><CalendarLink /></div>}
         </div>
         <div>
-          <h3 className="font-display text-xl font-semibold text-navy-900">The rules</h3>
-          <ul className="mt-3 space-y-2 text-sm text-slate-600">{RULES.map((r) => <li key={r.t}><strong className="text-navy-900">{r.t}.</strong> {r.d}</li>)}</ul>
+          <h3 className={h3}>The rules</h3>
+          <ul className="mt-4 space-y-4">{RULES.map((r) => <li key={r.t} className="flex gap-3.5"><RuleIcon d={r.icon} /><span className="text-[15px] leading-relaxed"><strong className="block text-ink">{r.t}</strong><span className="text-muted">{r.d}</span></span></li>)}</ul>
         </div>
       </div>
     </Panel>
@@ -464,21 +486,21 @@ function FeedbackCard({ me, reload }: { me: Me; reload: () => void }) {
   if (me.feedback_submitted) return <Panel><BuzzySays mood="cheer">Thank you for your feedback! Merry Christmas from the HR team.</BuzzySays></Panel>
   const choice = (k: 'exchanged_gift' | 'budget_ok' | 'participate_next_year', label: string) => (
     <fieldset>
-      <legend className="mb-2 text-sm font-semibold text-navy-900">{label}</legend>
+      <legend className="mb-2 text-sm font-semibold text-ink">{label}</legend>
       <div className="flex gap-2">{[true, false].map((v) => (
         <button key={String(v)} type="button" aria-pressed={f[k] === v} onClick={() => setF({ ...f, [k]: v })}
-          className={`rounded-full border px-5 py-1.5 text-sm font-semibold transition ${f[k] === v ? 'border-navy-800 bg-navy-800 text-white' : 'border-[#ddd3c0] bg-white text-navy-800 hover:border-honey-500'}`}>{v ? 'Yes' : 'No'}</button>
+          className={`min-h-10 rounded-full px-6 text-sm font-semibold transition active:scale-95 ${f[k] === v ? 'bg-navy-900 text-white' : 'bg-white text-ink ring-1 ring-inset ring-[#cfd8d3] hover:ring-navy-600'}`}>{v ? 'Yes' : 'No'}</button>
       ))}</div>
     </fieldset>
   )
   return (
     <Panel>
-      <form className="space-y-5" onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { await api('/portal/feedback', { body: f }); reload() } finally { setBusy(false) } }}>
-        <h3 className="font-display text-2xl font-semibold text-navy-900">How was it?</h3>
+      <form className="space-y-5" onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { await api('/portal/feedback', { body: f }); celebrate(); reload() } finally { setBusy(false) } }}>
+        <h3 className={h3}>How was it?</h3>
         <div className="flex gap-1" role="radiogroup" aria-label="Overall rating">
           {[1, 2, 3, 4, 5].map((n) => (
             <button key={n} type="button" role="radio" aria-checked={f.rating === n} aria-label={`${n} of 5`} onClick={() => setF({ ...f, rating: n })} className="p-1 transition hover:scale-110">
-              <svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" fill={f.rating && n <= f.rating ? '#f5b800' : '#f1e9da'} stroke={f.rating && n <= f.rating ? '#d99a00' : '#ddd3c0'} /></svg>
+              <svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" fill={f.rating && n <= f.rating ? '#f5b800' : '#eef2f0'} stroke={f.rating && n <= f.rating ? '#c98f00' : '#cfd8d3'} /></svg>
             </button>
           ))}
         </div>

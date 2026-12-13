@@ -35,7 +35,7 @@ function DoNotPair() {
   }
   return (
     <Card title="Do not pair" className="mb-6">
-      <p className="mb-4 text-sm text-slate-600">
+      <p className="mb-4 text-sm text-muted">
         Two people on this list are never matched with each other, in either direction (for example family members, or a manager and their team member).
         {data.locked ? ' The draw has been sent out, so the list is now fixed.' : ' Add rules before you generate; if a draw already exists, generate again.'}
       </p>
@@ -44,14 +44,14 @@ function DoNotPair() {
         <ul className="mb-4 divide-y divide-paper-200 rounded-xl border border-paper-200">
           {data.items.map((x) => (
             <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
-              <span><strong>{x.people.map((p) => `${p.name} (${p.employee_code})`).join(' and ')}</strong>{x.reason && <span className="text-slate-500"> · {x.reason}</span>}</span>
-              {editable && <button className="text-xs text-slate-500 underline" onClick={async () => {
+              <span><strong>{x.people.map((p) => `${p.name} (${p.employee_code})`).join(' and ')}</strong>{x.reason && <span className="text-muted"> · {x.reason}</span>}</span>
+              {editable && <button className="text-xs text-muted underline" onClick={async () => {
                 try { await api(`/events/${event.id}/exclusions/${x.id}`, { method: 'DELETE' }); await reload() } catch (e) { flash.fail(e) }
               }}>Remove</button>}
             </li>
           ))}
         </ul>
-      ) : <p className="mb-4 text-sm text-slate-500">No rules yet.</p>}
+      ) : <p className="mb-4 text-sm text-muted">No rules yet.</p>}
       {editable && (
         <form onSubmit={add} className="grid gap-3 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
           <Field label="First person"><select className={inputCls} required value={a} onChange={(e) => setA(e.target.value)}><option value="">Choose...</option>{options}</select></Field>
@@ -125,7 +125,7 @@ export default function Assignments() {
           <li className="flex flex-wrap items-center justify-between gap-3">
             <span>
               <strong>2. Validate & approve.</strong>{' '}
-              {event.require_separate_approver && <span className="text-slate-500">Approval must come from a different HR admin than the one who generated it. </span>}
+              {event.require_separate_approver && <span className="text-muted">Approval must come from a different HR admin than the one who generated it. </span>}
               {v?.version ? (v.valid ? <span className="text-pine-600">Mapping is valid.</span> : <span className="text-holly-600">{v.problems.join('; ')}</span>) : 'No mapping yet.'}
               {event.assignments_approved_at && <span className="text-pine-600"> Approved {fmtDateTime(event.assignments_approved_at)}.</span>}
             </span>
@@ -165,16 +165,16 @@ export default function Assignments() {
         </>
       ) : undefined}>
         {!can.viewAssignments ? (
-          <p className="text-sm text-slate-500">You are not authorised to view the mapping. A Super Admin can grant this permission.</p>
+          <p className="text-sm text-muted">You are not authorised to view the mapping. A Super Admin can grant this permission.</p>
         ) : !preview ? (
-          <p className="text-sm text-slate-500">Hidden. Only open this when needed; every view is audited.</p>
+          <p className="text-sm text-muted">Hidden. Only open this when needed; every view is audited.</p>
         ) : (
           <Table head={['Santa', 'Department', 'Gives to', 'Department', '']}>
             {preview.map((p) => (
               <tr key={p.santa_code}>
-                <td className={td}>{p.santa_name} <span className="text-xs text-slate-500">{p.santa_code}</span></td>
+                <td className={td}>{p.santa_name} <span className="text-xs text-muted">{p.santa_code}</span></td>
                 <td className={td}>{p.santa_department}</td>
-                <td className={td}>{p.recipient_name} <span className="text-xs text-slate-500">{p.recipient_code}</span></td>
+                <td className={td}>{p.recipient_name} <span className="text-xs text-muted">{p.recipient_code}</span></td>
                 <td className={td}>{p.recipient_department}</td>
                 <td className={td}>{can.write && ['ASSIGNMENTS_RELEASED', 'EVENT_COMPLETED'].includes(s) && (
                   <button className="text-xs font-medium text-navy-700 underline decoration-dotted underline-offset-4" onClick={() => ask(`Resend to ${p.santa_name}`, 'Use only when the participant confirms they did not receive the email.', async () => {

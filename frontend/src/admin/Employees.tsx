@@ -114,7 +114,7 @@ export default function Employees() {
             <option value="false">Not eligible</option>
           </select>
         </div>
-        <div className="mb-2 text-xs text-slate-500">{data ? `${data.total} employees` : ''}</div>
+        <div className="mb-2 text-xs text-muted">{data ? `${data.total} employees` : ''}</div>
         {loading && !data ? <Spinner /> : (
           <Table head={['Code', 'Name', 'Email', 'Department', 'Location', 'Status', 'Eligible', 'Registration', '']} empty={items.length === 0}>
             {items.map((e) => (
@@ -125,7 +125,7 @@ export default function Employees() {
                 <td className={td}>{e.department}</td>
                 <td className={td}>{e.location}</td>
                 <td className={td}>{e.employment_status}</td>
-                <td className={td}>{e.eligible ? <Badge tone="green">Yes</Badge> : <span title={e.ineligible_reasons.join(', ')}><Badge tone="red">No</Badge> <span className="text-xs text-slate-500">{e.ineligible_reasons.join(', ')}</span></span>}</td>
+                <td className={td}>{e.eligible ? <Badge tone="green">Yes</Badge> : <span title={e.ineligible_reasons.join(', ')}><Badge tone="red">No</Badge> <span className="text-xs text-muted">{e.ineligible_reasons.join(', ')}</span></span>}</td>
                 <td className={td}>{e.registration_status ? <Badge tone={statusTone(e.registration_status)}>{humanize(e.registration_status)}</Badge> : '-'}</td>
                 <td className={td}>{can.write && <button className="text-xs font-medium text-navy-700 underline decoration-dotted underline-offset-4" onClick={() => setEditing({
                   id: e.id, employee_code: e.employee_code, name: e.name, email: e.email ?? '', department: e.department ?? '', designation: e.designation ?? '',
@@ -136,18 +136,18 @@ export default function Employees() {
           </Table>
         )}
       </Card>
-      <p className="mt-4 text-xs text-slate-500">Import accepts .csv or .xlsx with a header row. Recognised columns include Employee ID, Employee Name, Official Email, Department, Designation, Location, Reporting Manager and Employment Status. Rows are matched by employee code.</p>
+      <p className="mt-4 text-xs text-muted">Import accepts .csv or .xlsx with a header row. Recognised columns include Employee ID, Employee Name, Official Email, Department, Designation, Location, Reporting Manager and Employment Status. Rows are matched by employee code.</p>
 
       <Modal open={!!pending} title="Check the import before saving" onClose={() => setPending(null)}>
         {pending && (() => {
           const p = pending.preview
           return (
             <div className="space-y-4 text-sm">
-              <p className="text-slate-600">Nothing is saved yet. <strong className="text-navy-900">{pending.file.name}</strong> has {p.total_rows} employees: {p.created} new, {p.updated} changed, {p.unchanged} unchanged{p.skipped ? `, ${p.skipped} skipped` : ''}.</p>
+              <p className="text-muted">Nothing is saved yet. <strong className="text-ink">{pending.file.name}</strong> has {p.total_rows} employees: {p.created} new, {p.updated} changed, {p.unchanged} unchanged{p.skipped ? `, ${p.skipped} skipped` : ''}.</p>
               <div className="rounded-xl border border-paper-200 bg-paper p-3 text-xs">
-                <p className="font-semibold text-navy-900">Columns found</p>
-                <p className="mt-1 text-slate-600">{Object.entries(p.columns).map(([k, v]) => `${humanize(k)} ← "${v}"`).join(' · ')}</p>
-                {Object.keys(p.defaults_applied).length > 0 && <p className="mt-2 text-slate-600">The file has no {Object.keys(p.defaults_applied).map(humanize).join(' or ').toLowerCase()} column, so every row gets: {Object.entries(p.defaults_applied).map(([k, v]) => `${humanize(k)} = ${v}`).join(', ')}.</p>}
+                <p className="font-semibold text-ink">Columns found</p>
+                <p className="mt-1 text-muted">{Object.entries(p.columns).map(([k, v]) => `${humanize(k)} ← "${v}"`).join(' · ')}</p>
+                {Object.keys(p.defaults_applied).length > 0 && <p className="mt-2 text-muted">The file has no {Object.keys(p.defaults_applied).map(humanize).join(' or ').toLowerCase()} column, so every row gets: {Object.entries(p.defaults_applied).map(([k, v]) => `${humanize(k)} = ${v}`).join(', ')}.</p>}
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Location for every row (if no column)"><input className={inputCls} value={defaults.location} onChange={(e) => setDefaults({ ...defaults, location: e.target.value })} /></Field>
@@ -156,7 +156,7 @@ export default function Employees() {
               {p.missing_email.length > 0 && <Alert tone="warning"><strong>{p.missing_email.length} without an email.</strong> They can still register and type an email; you will see it flagged "check". Or add the email here later.<details className="mt-1 text-xs"><summary className="cursor-pointer">Show</summary>{p.missing_email.join(', ')}</details></Alert>}
               {p.personal_email.length > 0 && <Alert tone="info"><strong>{p.personal_email.length} with a personal (non-company) email.</strong> Emails will go there.<details className="mt-1 text-xs"><summary className="cursor-pointer">Show</summary>{p.personal_email.join(', ')}</details></Alert>}
               {p.errors.length > 0 && <Alert tone="error"><ul className="list-disc pl-5 text-xs">{p.errors.slice(0, 20).map((e) => <li key={e}>{e}</li>)}</ul></Alert>}
-              <p className="text-xs text-slate-500">{Object.keys(p.departments).length} departments: {Object.entries(p.departments).sort((a, b) => b[1] - a[1]).map(([d, n]) => `${d} (${n})`).join(', ')}</p>
+              <p className="text-xs text-muted">{Object.keys(p.departments).length} departments: {Object.entries(p.departments).sort((a, b) => b[1] - a[1]).map(([d, n]) => `${d} (${n})`).join(', ')}</p>
               <div className="flex flex-wrap justify-end gap-2">
                 <Button variant="secondary" onClick={() => upload(pending.file, false)} busy={importing}>Recheck with these values</Button>
                 <Button variant="secondary" onClick={() => setPending(null)}>Cancel</Button>

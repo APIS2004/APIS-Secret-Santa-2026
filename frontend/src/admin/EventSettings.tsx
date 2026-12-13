@@ -117,7 +117,7 @@ export default function EventSettings() {
               </Button>
             ))}
           </div>
-          <p className="mt-3 text-xs text-slate-500">Participant approval, assignment generation and release have their own pages with validation checks.</p>
+          <p className="mt-3 text-xs text-muted">Participant approval, assignment generation and release have their own pages with validation checks.</p>
         </Card>
       )}
 
@@ -153,15 +153,15 @@ export default function EventSettings() {
             </Field>
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" className="mt-1" checked={form.allow_mutual_pairs} onChange={(e) => set('allow_mutual_pairs', e.target.checked)} />
-              <span><span className="font-medium">Allow mutual pairs</span><br /><span className="text-slate-500">If off, nobody is paired both ways (A gives to B and B gives to A). Needs at least 3 participants.</span></span>
+              <span><span className="font-medium">Allow mutual pairs</span><br /><span className="text-muted">If off, nobody is paired both ways (A gives to B and B gives to A). Needs at least 3 participants.</span></span>
             </label>
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" className="mt-1" checked={form.avoid_same_department} onChange={(e) => set('avoid_same_department', e.target.checked)} />
-              <span><span className="font-medium">Avoid same-department pairs</span><br /><span className="text-slate-500">Pending HR decision. Allocation fails if one department is more than half of participants.</span></span>
+              <span><span className="font-medium">Avoid same-department pairs</span><br /><span className="text-muted">Pending HR decision. Allocation fails if one department is more than half of participants.</span></span>
             </label>
             <label className="flex items-start gap-3 text-sm md:col-span-2">
               <input type="checkbox" className="mt-1" checked={form.require_separate_approver} onChange={(e) => set('require_separate_approver', e.target.checked)} />
-              <span><span className="font-medium">A second HR admin must approve the draw</span><br /><span className="text-slate-500">The person who generates the draw cannot approve it. Automatic release waits for this approval. Turn off only if a single HR admin runs the event.</span></span>
+              <span><span className="font-medium">A second HR admin must approve the draw</span><br /><span className="text-muted">The person who generates the draw cannot approve it. Automatic release waits for this approval. Turn off only if a single HR admin runs the event.</span></span>
             </label>
           </fieldset>
         </Card>
@@ -175,11 +175,11 @@ export default function EventSettings() {
             </Field>
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" className="mt-1" checked={form.require_email_verification} onChange={(e) => set('require_email_verification', e.target.checked)} />
-              <span><span className="font-medium">Require email confirmation</span><br /><span className="text-slate-500">Recommended. Only people who click the emailed link enter the draw, so nobody can sign up a colleague.</span></span>
+              <span><span className="font-medium">Require email confirmation</span><br /><span className="text-muted">Recommended. Only people who click the emailed link enter the draw, so nobody can sign up a colleague.</span></span>
             </label>
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" className="mt-1" checked={form.require_master_match} onChange={(e) => set('require_master_match', e.target.checked)} />
-              <span><span className="font-medium">Only employees in the imported HR master</span><br /><span className="text-slate-500">Turn on after importing the employee master to reject unknown employee IDs.</span></span>
+              <span><span className="font-medium">Only employees in the imported HR master</span><br /><span className="text-muted">Turn on after importing the employee master to reject unknown employee IDs.</span></span>
             </label>
           </fieldset>
         </Card>

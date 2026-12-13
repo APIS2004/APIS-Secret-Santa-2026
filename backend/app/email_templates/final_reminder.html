@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block content %}
-<p>Hello {{ name }},</p><p>The gift exchange for <strong>{{ event_name }}</strong> is almost here. Please bring your wrapped gift, labelled with your colleague's name.</p><table role="presentation" cellspacing="0" cellpadding="0" style="margin:16px 0;background:#faf8f5;border-radius:8px;width:100%;">
+<p>Hello {{ name }},</p><p>The gift exchange for <strong>{{ event_name }}</strong> is almost here. Please bring your wrapped gift, labelled with your colleague's name.</p><table role="presentation" cellspacing="0" cellpadding="0" style="margin:16px 0;background:#f5f8f6;border-radius:12px;width:100%;">
 <tr><td style="padding:14px 18px;font-size:14px;line-height:1.8;">
 {% if event_date %}<strong>Gift exchange:</strong> {{ event_date }}<br>{% endif %}
 {% if gift_budget %}<strong>Gift budget:</strong> {{ gift_budget }}<br>{% endif %}
 {% if venue %}<strong>Venue:</strong> {{ venue }}<br>{% endif %}
 
-</td></tr></table><p style="margin:24px 0;"><a href="{{ link }}" style="display:inline-block;background:#b3202a;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 24px;border-radius:8px;">Open my Secret Santa page</a></p><p style="font-size:12px;color:#6b7280;">This link is personal to you. Please do not forward it.</p><p>Regards,<br>APIS HR Team<br>APIS India Limited</p>
+</td></tr></table><p style="margin:24px 0;"><a href="{{ link }}" style="display:inline-block;background:#c8102e;color:#ffffff;text-decoration:none;font-weight:600;padding:14px 28px;border-radius:999px;">Open my Secret Santa page</a></p><p style="font-size:12px;color:#5b6b64;">This link is personal to you. Please do not forward it.</p><p>Regards,<br>APIS HR Team<br>APIS India Limited</p>
 {% endblock %}
