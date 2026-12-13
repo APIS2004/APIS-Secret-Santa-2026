@@ -190,6 +190,15 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
   await page.getByRole('button', { name: 'Approve participants' }).click()
   await confirmDialog(page, 'Approve participants')
   await page.goto('/admin/assignments')
+  // "Do not pair" rules: HR can add and remove one. (With three people any rule would make the draw impossible.)
+  await page.getByLabel('First person').selectOption({ label: `${PEOPLE[1].name} (${PEOPLE[1].code}, ${PEOPLE[1].dept})` })
+  await page.getByLabel('Second person').selectOption({ label: `${PEOPLE[2].name} (${PEOPLE[2].code}, ${PEOPLE[2].dept})` })
+  await page.getByLabel('Reason (optional)').fill('Same family')
+  await page.getByRole('button', { name: 'Add rule' }).click()
+  await expect(page.getByText('Rule added.')).toBeVisible()
+  await shot(page, '12a-do-not-pair')
+  await page.getByRole('listitem').filter({ hasText: 'Same family' }).getByRole('button', { name: 'Remove' }).click()
+  await expect(page.getByText('No rules yet.')).toBeVisible()
   await page.getByRole('button', { name: 'Generate', exact: true }).click()
   await confirmDialog(page, 'Generate')
   await expect(page.getByText('Mapping is valid.')).toBeVisible()
@@ -239,6 +248,12 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
   await page.getByRole('row', { name: new RegExp(PEOPLE[1].name) }).getByRole('button', { name: 'Mark received' }).click()
   await expect(page.getByRole('row', { name: new RegExp(PEOPLE[1].name) }).getByText(/^Received /)).toBeVisible()
   await shot(page, '15-gift-register')
+  // Removing someone after the draw is offered, and refused here because only two would remain.
+  await page.getByRole('row', { name: new RegExp(PEOPLE[2].name) }).getByRole('button', { name: 'Remove from draw' }).click()
+  await page.getByRole('dialog').getByLabel('Reason').fill('Leaving the company before the exchange')
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove from draw', exact: true }).click()
+  await expect(page.getByRole('dialog').getByText(/Too few participants/)).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
 
   // Every participant gets exactly one assignment email naming someone else, with their hints.
   const recipients = new Set<string>()

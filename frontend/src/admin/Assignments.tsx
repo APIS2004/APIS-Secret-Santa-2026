@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { api, download, fmtDateTime } from '../api'
 import { Alert, Button, Card, Empty, Field, inputCls, PageHeader, Spinner, Stat, Table, td, useConfirm } from '../components/ui'
 import { useFlash, useLoad } from '../hooks'
@@ -6,6 +6,63 @@ import type { AssignmentValidation } from '../types'
 import { useAdmin } from './AdminContext'
 
 interface PreviewRow { santa_id: number; santa_code: string; santa_name: string; santa_department: string | null; recipient_code: string; recipient_name: string; recipient_department: string | null }
+
+interface ExclusionRow { id: number; reason: string | null; people: { id: number; employee_code: string; name: string; department: string | null }[] }
+interface PickEmployee { id: number; employee_code: string; name: string; department: string | null }
+
+/** HR rules: two people who must not be matched, in either direction. Checked by every draw and every repair. */
+function DoNotPair() {
+  const { event, can } = useAdmin()
+  const flash = useFlash()
+  const { data, reload } = useLoad(() => (event ? api<{ items: ExclusionRow[]; locked: boolean }>(`/events/${event.id}/exclusions`) : Promise.resolve(null)), [event?.id, event?.status])
+  const { data: emps } = useLoad(() => api<{ items: PickEmployee[] }>('/employees'), [])
+  const [a, setA] = useState('')
+  const [b, setB] = useState('')
+  const [why, setWhy] = useState('')
+  const [busy, setBusy] = useState(false)
+  if (!event || !data) return null
+  const editable = can.write && !data.locked
+  const options = (emps?.items ?? []).map((e) => <option key={e.id} value={e.id}>{e.name} ({e.employee_code}{e.department ? `, ${e.department}` : ''})</option>)
+  async function add(ev: FormEvent) {
+    ev.preventDefault()
+    setBusy(true)
+    try {
+      await api(`/events/${event!.id}/exclusions`, { body: { employee_a_id: Number(a), employee_b_id: Number(b), reason: why || null } })
+      setA(''); setB(''); setWhy('')
+      await reload()
+      flash.ok('Rule added. The next draw will respect it.')
+    } catch (e) { flash.fail(e) } finally { setBusy(false) }
+  }
+  return (
+    <Card title="Do not pair" className="mb-6">
+      <p className="mb-4 text-sm text-slate-600">
+        Two people on this list are never matched with each other, in either direction (for example family members, or a manager and their team member).
+        {data.locked ? ' The draw has been sent out, so the list is now fixed.' : ' Add rules before you generate; if a draw already exists, generate again.'}
+      </p>
+      {flash.msg && <div className="mb-3"><Alert tone={flash.msg.tone}>{flash.msg.text}</Alert></div>}
+      {data.items.length > 0 ? (
+        <ul className="mb-4 divide-y divide-paper-200 rounded-xl border border-paper-200">
+          {data.items.map((x) => (
+            <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+              <span><strong>{x.people.map((p) => `${p.name} (${p.employee_code})`).join(' and ')}</strong>{x.reason && <span className="text-slate-500"> · {x.reason}</span>}</span>
+              {editable && <button className="text-xs text-slate-500 underline" onClick={async () => {
+                try { await api(`/events/${event.id}/exclusions/${x.id}`, { method: 'DELETE' }); await reload() } catch (e) { flash.fail(e) }
+              }}>Remove</button>}
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mb-4 text-sm text-slate-500">No rules yet.</p>}
+      {editable && (
+        <form onSubmit={add} className="grid gap-3 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
+          <Field label="First person"><select className={inputCls} required value={a} onChange={(e) => setA(e.target.value)}><option value="">Choose...</option>{options}</select></Field>
+          <Field label="Second person"><select className={inputCls} required value={b} onChange={(e) => setB(e.target.value)}><option value="">Choose...</option>{options}</select></Field>
+          <Field label="Reason (optional)"><input className={inputCls} maxLength={200} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="e.g. Same family" /></Field>
+          <Button type="submit" busy={busy} disabled={!a || !b || a === b}>Add rule</Button>
+        </form>
+      )}
+    </Card>
+  )
+}
 
 export default function Assignments() {
   const { event, refreshEvents, can } = useAdmin()
@@ -51,6 +108,8 @@ export default function Assignments() {
         <Stat label="Self-assignments" value={v?.self_assignments ?? 0} tone={v?.self_assignments ? 'red' : 'green'} />
         <Stat label="Duplicate recipients" value={v?.duplicate_recipients ?? 0} tone={v?.duplicate_recipients ? 'red' : 'green'} />
       </div>
+
+      <DoNotPair />
 
       <Card title="Steps" className="mb-6">
         <ol className="space-y-4 text-sm">

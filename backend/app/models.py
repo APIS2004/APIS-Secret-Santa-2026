@@ -350,6 +350,23 @@ class EventTask(Base):
     updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)
 
 
+class PairExclusion(Base):
+    """HR rule: these two employees must not be matched, in either direction (e.g. family, manager and report)."""
+    __tablename__ = "pair_exclusions"
+    __table_args__ = (
+        UniqueConstraint("event_id", "employee_low_id", "employee_high_id", name="uq_pair_exclusion"),
+        CheckConstraint("employee_low_id < employee_high_id", name="ck_pair_exclusion_order"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    employee_low_id: Mapped[int] = mapped_column(ForeignKey("employees.id"))
+    employee_high_id: Mapped[int] = mapped_column(ForeignKey("employees.id"))
+    reason: Mapped[str | None] = mapped_column(String(200))
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id"))
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
 class Announcement(Base):
     """Short notices from HR shown on every participant's personal page."""
 

@@ -22,6 +22,7 @@ Fill in the "Decision" column, or reply "use defaults".
 | 14 | HR admin accounts | Abhay (super admin) plus one more HR admin to approve the draw | Required for separation of duties | |
 | 15 | Employee registration check | Employee ID and official email must match the master; confirmation link by email | Stops someone registering for a colleague | |
 | 16 | Late registration after close | Not allowed once the draw is done | Keeps the draw fair | |
-| 17 | Withdrawal after the draw | HR handles it manually in Release 1 (reassign one chain) | Targeted repair is a Release 2 item | |
+| 17 | Withdrawal after the draw | HR removes the person on the Gift Register with a reason; the system re-matches only the affected colleagues and emails them | Keeps everyone else's match unchanged | |
 | 18 | Reveal who was each person's Secret Santa | Off until HR presses "Reveal Secret Santas" (Gift Register), possible only from the exchange day; each person sees only their own Santa, after a tap | Some Santas may prefer to stay secret; HR decides | |
 | 19 | Exchange time shown on the event-day page | Set in Event Settings ("Exchange time") | Employees need to know when to come | |
+| 20 | "Do not pair" rules | HR adds pairs (e.g. family, manager and team member) on the Allocation page before the draw | Avoids awkward matches; too many rules can make a draw impossible | |

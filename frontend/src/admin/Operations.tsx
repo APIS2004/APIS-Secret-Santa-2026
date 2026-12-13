@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { api, fmtDate, fmtDateTime } from '../api'
 import { Alert, Badge, Button, Card, Empty, Field, inputCls, PageHeader, Spinner, Stat, Table, td, useConfirm } from '../components/ui'
 import { useFlash, useLoad } from '../hooks'
@@ -153,12 +153,16 @@ function RevealSantas() {
   )
 }
 
+interface WithdrawResult { changed: number; emails: number; gift_was_dropped: boolean; needs_approval: boolean }
+
 export function Gifts() {
-  const { event, can } = useAdmin()
+  const { event, can, refreshEvents } = useAdmin()
   const flash = useFlash()
+  const { ask, dialog } = useConfirm()
+  const why = useRef('')
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<'all' | 'missing' | 'dropped'>('all')
-  const { data, loading, setData } = useLoad(() => (event ? api<GiftList>(`/events/${event.id}/gifts`) : Promise.resolve(null)), [event?.id])
+  const { data, loading, setData, reload } = useLoad(() => (event ? api<GiftList>(`/events/${event.id}/gifts`) : Promise.resolve(null)), [event?.id])
   if (!event) return <><PageHeader title="Gift register" /><NoEvent /></>
 
   async function mark(r: GiftRow, dropped: boolean) {
@@ -171,12 +175,32 @@ export function Gifts() {
       })
     } catch (e) { flash.fail(e) }
   }
+  const canRemove = can.write && ['ASSIGNMENTS_GENERATED', 'ASSIGNMENTS_RELEASED'].includes(event.status)
+  function removeFromDraw(r: GiftRow) {
+    why.current = ''
+    ask(`Remove ${r.name} from the draw`, (
+      <div className="space-y-3">
+        <p>Use this when someone can no longer take part after the draw. Only the one or two colleagues affected get a new match{event!.status === 'ASSIGNMENTS_RELEASED' ? ', and a new email' : '; the draw then needs approving again'}. Everyone else keeps theirs.</p>
+        <Field label="Reason" hint="At least 10 characters. Recorded in the audit log.">
+          <textarea className={inputCls} rows={2} maxLength={500} onChange={(e) => { why.current = e.target.value }} />
+        </Field>
+      </div>
+    ), async () => {
+      const res = await api<WithdrawResult>(`/events/${event!.id}/participants/${r.employee_id}/withdraw-after-draw`, { body: { reason: why.current } })
+      await reload()
+      await refreshEvents()
+      flash.ok(`${r.name} removed. ${res.changed} colleague${res.changed === 1 ? '' : 's'} re-matched${res.emails ? ' and emailed' : ''}.`
+        + (res.needs_approval ? ' The draw needs approving again.' : '')
+        + (res.gift_was_dropped ? ' A re-matched Santa had already handed in a gift: please return it to them.' : ''))
+    }, 'Remove from draw', 'danger')
+  }
   const items = (data?.items ?? []).filter((r) => (filter === 'missing' ? !r.gift_dropped : filter === 'dropped' ? r.gift_dropped : true))
     .filter((r) => !q || `${r.name} ${r.employee_code} ${r.department}`.toLowerCase().includes(q.toLowerCase()))
   return (
     <>
       <PageHeader title="Gift register" subtitle="Track gifts from each Secret Santa. This list shows givers only, never who they are giving to." />
       {flash.msg && <div className="mb-4"><Alert tone={flash.msg.tone}>{flash.msg.text}</Alert></div>}
+      {dialog}
       <RevealSantas />
       {loading && !data ? <Spinner /> : data && (
         <>
@@ -201,9 +225,14 @@ export function Gifts() {
                   <td className={td}>{r.department}</td>
                   <td className={td}>{r.gift_ready ? <Badge tone="orange">Ready</Badge> : <span className="text-slate-400">-</span>}</td>
                   <td className={td}>{r.gift_dropped ? <Badge tone="green">Received {fmtDateTime(r.gift_dropped_at)}</Badge> : <span className="text-slate-400">Not yet</span>}</td>
-                  <td className={td}>{can.write && (r.gift_dropped
-                    ? <button className="text-xs text-slate-500 underline" onClick={() => mark(r, false)}>Undo</button>
-                    : <Button variant="success" onClick={() => mark(r, true)}>Mark received</Button>)}</td>
+                  <td className={td}>
+                    <div className="flex items-center justify-end gap-3">
+                      {can.write && (r.gift_dropped
+                        ? <button className="text-xs text-slate-500 underline" onClick={() => mark(r, false)}>Undo</button>
+                        : <Button variant="success" onClick={() => mark(r, true)}>Mark received</Button>)}
+                      {canRemove && <button className="text-xs text-holly-600 underline" onClick={() => removeFromDraw(r)}>Remove from draw</button>}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </Table>

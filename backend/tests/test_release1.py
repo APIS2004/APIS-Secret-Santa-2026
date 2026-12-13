@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 from app.database import SessionLocal
 from app.main import app
-from app.models import Employee
+from app.models import Assignment, Employee
 from tests.conftest import approve_draw, extract_token, login, outbox_file, outbox_messages
 
 NOW = datetime.now(timezone.utc)
@@ -266,3 +266,70 @@ def test_readiness_checklist(client):
     assert client.get(f"/api/v1/events/{eid}/tasks").json()["total"] == t["total"] + 1
     assert client.delete(f"/api/v1/events/{eid}/tasks/{new['id']}").status_code == 200
     assert client.get(f"/api/v1/events/{eid}/tasks").json()["done"] == 1
+
+
+def test_do_not_pair_rules_and_withdrawal_after_the_draw(client):
+    login(client)
+    eid = open_event(client)
+    upload(client, commit=True)
+    emp = ids()
+    codes = ("HO0001", "HO0002", "HO0003", "SL00005")
+    for code in codes:
+        assert register(code).status_code == 200
+    assert register("NA0004", email="rahul.m@gmail.com").status_code == 200
+    codes = (*codes, "NA0004")
+    tick(client)
+    pages = {c: confirm(eid, emp[c]) for c in codes}
+
+    # HR adds a "do not pair" rule; duplicates and self-pairs are refused.
+    r = client.post(f"/api/v1/events/{eid}/exclusions", json={"employee_a_id": emp["HO0002"], "employee_b_id": emp["HO0001"], "reason": "Same family"})
+    assert r.status_code == 200 and {p["employee_code"] for p in r.json()["people"]} == {"HO0001", "HO0002"}
+    assert client.post(f"/api/v1/events/{eid}/exclusions", json={"employee_a_id": emp["HO0001"], "employee_b_id": emp["HO0002"]}).status_code == 409
+    assert client.post(f"/api/v1/events/{eid}/exclusions", json={"employee_a_id": emp["HO0001"], "employee_b_id": emp["HO0001"]}).status_code == 400
+    assert len(client.get(f"/api/v1/events/{eid}/exclusions").json()["items"]) == 1
+
+    # Before the draw, withdrawing "after the draw" is refused.
+    assert client.post(f"/api/v1/events/{eid}/participants/{emp['HO0003']}/withdraw-after-draw",
+                       json={"reason": "Leaving the company"}).status_code == 409
+
+    client.post(f"/api/v1/events/{eid}/actions/close_registration")
+    assert client.post(f"/api/v1/events/{eid}/participants/approve").status_code == 200
+    for _ in range(10):  # the rule holds on every draw
+        assert client.post(f"/api/v1/events/{eid}/assignments/generate").json()["validation"]["valid"]
+        with SessionLocal() as db:
+            pairs = {(a.santa_employee_id, a.recipient_employee_id) for a in db.scalars(select(Assignment).where(Assignment.event_id == eid))}
+        assert (emp["HO0001"], emp["HO0002"]) not in pairs and (emp["HO0002"], emp["HO0001"]) not in pairs
+    approve_draw(client, eid)
+    assert client.post(f"/api/v1/events/{eid}/assignments/release").json()["queued"] == 5
+    # Rules are frozen once the draw is out.
+    assert client.post(f"/api/v1/events/{eid}/exclusions", json={"employee_a_id": emp["HO0003"], "employee_b_id": emp["SL00005"]}).status_code == 409
+
+    before = {c: pages[c].get("/api/v1/portal/assignment").json()["recipient_name"] for c in codes}
+    leaver = "HO0003"
+    santa_of_leaver = next(c for c, r in before.items() if r == "Neha Gupta")
+    pages[santa_of_leaver].post("/api/v1/portal/gift-ready", json={"ready": True})
+
+    # A reason is required.
+    assert client.post(f"/api/v1/events/{eid}/participants/{emp[leaver]}/withdraw-after-draw", json={"reason": "x"}).status_code == 422
+    r = client.post(f"/api/v1/events/{eid}/participants/{emp[leaver]}/withdraw-after-draw", json={"reason": "Leaving the company on 20 Dec"})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["validation"]["valid"] and out["validation"]["count"] == 4 and out["changed"] >= 1 and out["emails"] == out["changed"]
+
+    # The leaver is out; nobody is matched with them; everyone else still has exactly one colleague.
+    assert pages[leaver].get("/api/v1/portal/assignment").status_code == 404
+    after = {c: pages[c].get("/api/v1/portal/assignment").json()["recipient_name"] for c in codes if c != leaver}
+    assert "Neha Gupta" not in after.values() and len(set(after.values())) == 4
+    changed = [c for c in after if after[c] != before[c]]
+    assert santa_of_leaver in changed and len(changed) == out["changed"]
+    # The Santa whose match changed starts again on "gift ready".
+    assert pages[santa_of_leaver].get("/api/v1/portal/me").json()["registration"]["gift_ready"] is False
+
+    # Only the affected Santas get a new email, which says the match changed.
+    tick(client)
+    for c in changed:
+        mail = outbox_file(f"assignment_{eid}_{emp[c]}_v1_repair_{emp[leaver]}").replace("=\n", "")
+        assert "has changed" in mail
+    # Withdrawing the same person twice is refused.
+    assert client.post(f"/api/v1/events/{eid}/participants/{emp[leaver]}/withdraw-after-draw",
+                       json={"reason": "Leaving the company on 20 Dec"}).status_code == 409

@@ -1,6 +1,8 @@
 Hello {{ name }},
 
-Your Secret Santa assignment is here. Your assigned colleague is:
+{% if changed | default(false) %}Your Secret Santa match has changed because a colleague is no longer taking part. Please use this new match. If you already bought a gift, keep it for your new colleague if it suits them, or contact HR.
+
+Your new colleague is:{% else %}Your Secret Santa assignment is here. Your assigned colleague is:{% endif %}
 
     {{ recipient_name }}{% if recipient_department %} ({{ recipient_department }}){% endif %}
 
