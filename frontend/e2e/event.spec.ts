@@ -259,6 +259,30 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
   await page.goto('/admin')
   await expect(page.getByText('Released').first()).toBeVisible()
   await shot(page, '16-dashboard-released')
+
+  // Gift exchange day: HR moves the date to today; the personal page turns into the event-day page.
+  const me2 = await (await page.request.get('/api/v1/auth/me')).json()
+  const upd = await page.request.put(`/api/v1/events/${(await (await page.request.get('/api/v1/events')).json())[0].id}`, {
+    headers: { 'x-csrf-token': me2.csrf_token }, data: { event_date: ist(new Date(), true), event_time: '4:00 pm' },
+  })
+  expect(upd.ok(), await upd.text()).toBeTruthy()
+  await g.reload()
+  await expect(g.getByRole('heading', { name: /Today is the day/ })).toBeVisible()
+  await expect(g.getByText('4:00 pm').first()).toBeVisible()
+  await shot(g, '17-event-day')
+
+  // After the exchange HR opens the reveal; each person sees only their own Santa, after a tap.
+  await page.goto('/admin/gifts')
+  await page.getByRole('button', { name: 'Reveal Secret Santas' }).click()
+  await confirmDialog(page, 'Reveal Secret Santas')
+  await expect(page.getByText(/^Revealed on /)).toBeVisible()
+  await g.reload()
+  await expect(g.getByRole('heading', { name: 'Who was your Secret Santa?' })).toBeVisible()
+  await g.getByRole('button', { name: 'Reveal my Secret Santa' }).click()
+  await expect(g.getByText('Your Secret Santa was')).toBeVisible()
+  const giver = (await g.getByRole('heading', { level: 2 }).nth(1).textContent())?.trim()
+  expect(PEOPLE.filter((q) => q !== PEOPLE[0]).map((q) => q.name)).toContain(giver)
+  await shot(g, '18-santa-reveal')
 })
 
 test('pages work on a phone and pass basic accessibility checks', async ({ browser }) => {

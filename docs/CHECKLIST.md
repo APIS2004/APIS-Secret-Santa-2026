@@ -25,6 +25,8 @@ Branch: `release-1`. An item is done only when a test covers it. "Backend test" 
 - [x] Gift ready button; announcements from HR (backend + browser tests)
 - [x] Lost link: request a fresh one by employee ID, at most one per 10 minutes (backend test)
 - [ ] Feedback on the personal page after the event (built; no test yet)
+- [x] Event-day page: time, venue and a gift checklist on the exchange day (backend test; browser test pending CI)
+- [x] Secret Santa reveal, controlled by HR, only from the exchange day, each person sees only their own Santa (backend test; browser test pending CI)
 
 ## HR command centre
 - [x] Employee import with preview before commit, defaults for missing columns, email warnings (backend + browser tests; real HO file checked: 94 rows, 0 errors)

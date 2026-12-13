@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.v1.events import ist_today
 from app.api.v1.public import decode_image, mask_email
 from app.core.ratelimit import limit
 from app.core.security import hash_token
@@ -122,6 +123,22 @@ def _stage(event: Event, reg: Registration | None, has_assignment: bool) -> str:
     return "waiting"
 
 
+def _event_day(event: Event) -> str | None:
+    """'today' on the exchange day, 'after' once it has passed (IST), else None."""
+    if event.event_date is None or event.status not in RELEASED:
+        return None
+    today = ist_today()
+    return "today" if today == event.event_date else "after" if today > event.event_date else None
+
+
+def _my_santa(db: Session, event: Event, emp: Employee, reg: Registration | None) -> Assignment | None:
+    """The assignment whose recipient is this employee, only once HR has revealed Santas."""
+    if event.santas_revealed_at is None or event.status not in RELEASED or reg is None or not reg.approved:
+        return None
+    return db.scalar(select(Assignment).where(Assignment.event_id == event.id, Assignment.version == event.assignment_version,
+                                              Assignment.recipient_employee_id == emp.id))
+
+
 def _me(db: Session, ctx: EmployeeContext) -> dict:
     event, emp = ctx.event, ctx.employee
     reg = _reg(db, ctx)
@@ -132,7 +149,9 @@ def _me(db: Session, ctx: EmployeeContext) -> dict:
     return {
         "employee": {"name": emp.name, "first_name": emp.name.split(" ")[0].title(), "department": emp.department,
                      "employee_code": emp.employee_code, "email_masked": mask_email(emp.email)},
-        "event": {"name": event.name, "status": event.status, "event_date": event.event_date,
+        "event_day": _event_day(event),
+        "santa_revealed": _my_santa(db, event, emp, reg) is not None,
+        "event": {"name": event.name, "status": event.status, "event_date": event.event_date, "event_time": event.event_time,
                   "registration_end": event.registration_end, "assignment_release_at": event.assignment_release_at,
                   "gift_budget": event.gift_budget, "venue": event.venue, "instructions": event.instructions},
         "stage": _stage(event, reg, a is not None),
@@ -175,6 +194,18 @@ def my_assignment(request: Request, ctx: EmployeeContext = Depends(current_emplo
         "wishlist": rreg.wishlist if rreg else None, "avoid": rreg.avoid if rreg else None,
         "has_image": bool(rreg and rreg.gift_image_type),
     }
+
+
+@router.get("/my-santa")
+def my_santa(ctx: EmployeeContext = Depends(current_employee), db: Session = Depends(get_db)):
+    """Who was my Secret Santa: only after HR turns the reveal on, and only the employee's own."""
+    a = _my_santa(db, ctx.event, ctx.employee, _reg(db, ctx))
+    if a is None:
+        raise HTTPException(404, "Secret Santas have not been revealed yet.")
+    s = db.get(Employee, a.santa_employee_id)
+    audit(db, "santa.self_revealed", entity="event", entity_id=ctx.event.id, **ctx.audit_kwargs)
+    db.commit()
+    return {"santa_name": s.name, "santa_department": s.department, "santa_designation": s.designation}
 
 
 @router.get("/assignment/image")

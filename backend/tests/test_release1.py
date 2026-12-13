@@ -199,6 +199,32 @@ def test_employee_journey_end_to_end(client):
     mail = outbox_file(f"assignment_{eid}_{emp['HO0001']}_v1")
     assert "/santa/open?token=" in mail.replace("=\n", "").replace("=3D", "=")
 
+    # Event day: before the exchange day there is no event-day screen and Santas cannot be revealed.
+    assert pages["HO0001"].get("/api/v1/portal/me").json()["event_day"] is None
+    assert client.post(f"/api/v1/events/{eid}/reveal-santas", json={"revealed": True}).status_code == 409
+    assert client.get(f"/api/v1/events/{eid}").json()["can_reveal_santas"] is False
+
+    from app.api.v1.events import ist_today
+    r = client.put(f"/api/v1/events/{eid}", json={"event_date": ist_today().isoformat(), "event_time": "4:00 pm"})
+    assert r.status_code == 200 and r.json()["can_reveal_santas"] is True
+    me = pages["HO0001"].get("/api/v1/portal/me").json()
+    assert me["event_day"] == "today" and me["event"]["event_time"] == "4:00 pm" and me["santa_revealed"] is False
+    assert pages["HO0001"].get("/api/v1/portal/my-santa").status_code == 404
+
+    # HR reveals: each participant sees only who gave to them, which is the inverse of the draw.
+    assert client.post(f"/api/v1/events/{eid}/reveal-santas", json={"revealed": True}).json()["santas_revealed_at"]
+    for code in names:
+        me = pages[code].get("/api/v1/portal/me").json()
+        assert me["santa_revealed"] is True
+        santa = pages[code].get("/api/v1/portal/my-santa").json()["santa_name"]
+        santa_code = next(k for k, v in names.items() if v == santa)
+        assert recipients[santa_code] == names[code]
+    # The withdrawn employee learns nothing.
+    assert pages["SL00005"].get("/api/v1/portal/my-santa").status_code == 404
+    # HR can hide it again.
+    assert client.post(f"/api/v1/events/{eid}/reveal-santas", json={"revealed": False}).json()["santas_revealed_at"] is None
+    assert pages["HO0002"].get("/api/v1/portal/my-santa").status_code == 404
+
 
 def test_request_link_and_open_page(client):
     login(client)

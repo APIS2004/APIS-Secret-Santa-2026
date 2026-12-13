@@ -46,6 +46,9 @@ export interface EventT {
   assignments_approved_by: number | null
   participants_approved_at: string | null
   released_at: string | null
+  santas_revealed_at: string | null
+  can_reveal_santas: boolean
+  event_time: string | null
   available_actions: string[]
 }
 

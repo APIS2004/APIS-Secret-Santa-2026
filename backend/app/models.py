@@ -151,6 +151,8 @@ class Event(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
     event_date: Mapped[date | None] = mapped_column(Date)
+    # Free text shown to employees on the day, e.g. "4:00 pm".
+    event_time: Mapped[str | None] = mapped_column(String(40))
     registration_start: Mapped[datetime | None] = mapped_column(TS)
     registration_end: Mapped[datetime | None] = mapped_column(TS)
     assignment_date: Mapped[date | None] = mapped_column(Date)
@@ -188,6 +190,9 @@ class Event(Base):
     assignments_approved_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id"))
     assignments_approved_at: Mapped[datetime | None] = mapped_column(TS)
     released_at: Mapped[datetime | None] = mapped_column(TS)
+    # After the exchange HR may let each employee see who their Secret Santa was. Off until HR turns it on.
+    santas_revealed_at: Mapped[datetime | None] = mapped_column(TS)
+    santas_revealed_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id"))
     participants_approved_at: Mapped[datetime | None] = mapped_column(TS)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)

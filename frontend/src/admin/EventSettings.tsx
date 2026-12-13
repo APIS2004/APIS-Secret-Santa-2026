@@ -18,7 +18,7 @@ const ACTION_INFO: Record<string, { label: string; body: string; variant?: 'prim
 }
 
 const blank = {
-  name: 'APIS Secret Santa 2026', event_date: '2026-12-25', registration_start: '2026-12-10T10:00', registration_end: '2026-12-14T18:00', assignment_date: '2026-12-17',
+  name: 'APIS Secret Santa 2026', event_date: '2026-12-25', event_time: '', registration_start: '2026-12-10T10:00', registration_end: '2026-12-14T18:00', assignment_date: '2026-12-17',
   gift_budget: '', venue: '', instructions: '', eligible_locations: 'Head Office', active_statuses: 'Active',
   allow_mutual_pairs: false, avoid_same_department: false, require_separate_approver: true,
   allowed_email_domains: 'apisindia.com', departments: '', require_email_verification: true, require_master_match: false,
@@ -29,7 +29,7 @@ type Form = typeof blank
 
 function toForm(e: EventT): Form {
   return {
-    name: e.name, event_date: e.event_date ?? '', registration_start: toLocalInput(e.registration_start),
+    name: e.name, event_date: e.event_date ?? '', event_time: e.event_time ?? '', registration_start: toLocalInput(e.registration_start),
     registration_end: toLocalInput(e.registration_end), assignment_date: e.assignment_date ?? '', gift_budget: e.gift_budget ?? '',
     venue: e.venue ?? '', instructions: e.instructions ?? '', eligible_locations: e.eligible_locations, active_statuses: e.active_statuses,
     allow_mutual_pairs: e.allow_mutual_pairs, avoid_same_department: e.avoid_same_department, require_separate_approver: e.require_separate_approver,
@@ -136,7 +136,7 @@ export default function EventSettings() {
             </Field>
             <Field label="Gift budget" hint="Shown in emails, e.g. Rs 300 to Rs 500 (pending HR approval)."><input className={inputCls} value={form.gift_budget} onChange={(e) => set('gift_budget', e.target.value)} /></Field>
             <Field label="Venue"><input className={inputCls} value={form.venue} onChange={(e) => set('venue', e.target.value)} /></Field>
-            <div />
+            <Field label="Exchange time" hint="Shown on the event-day page, for example 4:00 pm."><input className={inputCls} maxLength={40} value={form.event_time} onChange={(e) => set('event_time', e.target.value)} /></Field>
             <div className="md:col-span-2">
               <Field label="Instructions for employees"><textarea className={inputCls} rows={3} value={form.instructions} onChange={(e) => set('instructions', e.target.value)} /></Field>
             </div>

@@ -10,17 +10,27 @@ import { RULES, Timeline, istMidnight } from './Welcome'
 
 interface Me {
   employee: { name: string; first_name: string; department: string | null; employee_code: string; email_masked: string | null }
-  event: { name: string; status: string; event_date: string | null; registration_end: string | null; assignment_release_at: string | null; gift_budget: string | null; venue: string | null; instructions: string | null }
+  event: { name: string; status: string; event_date: string | null; event_time: string | null; registration_end: string | null; assignment_release_at: string | null; gift_budget: string | null; venue: string | null; instructions: string | null }
   stage: 'not_registered' | 'confirm_email' | 'waiting' | 'revealed' | 'not_in_draw' | 'completed'
   registration_open: boolean
   can_edit_wishes: boolean
   can_withdraw: boolean
   registration: null | { status: string; confirmed: boolean; gift_preference: string | null; interests: string | null; avoid: string | null; wishlist: string | null; has_image: boolean; gift_ready: boolean; gift_dropped: boolean }
   assignment_available: boolean
+  /** 'today' on the gift exchange day, 'after' once it has passed (IST); only after the draw is out. */
+  event_day: 'today' | 'after' | null
+  /** HR has revealed Secret Santas and this person had one. */
+  santa_revealed: boolean
   feedback_open: boolean
   feedback_submitted: boolean
   announcements: { id: number; title: string; body: string | null; created_at: string }[]
   csrf_token: string
+}
+
+interface MySanta {
+  santa_name: string
+  santa_department: string | null
+  santa_designation: string | null
 }
 
 interface Match {
@@ -117,6 +127,8 @@ export default function MyPage() {
             </ul>
           </Panel>
         )}
+        {me.event_day === 'today' && (me.stage === 'revealed' || me.stage === 'completed') && <EventDay me={me} />}
+        {me.santa_revealed && <SantaReveal me={me} />}
         <StageView me={me} reload={load} setMe={setMe} />
         <Details me={me} />
         <div className="flex justify-center">
@@ -178,6 +190,78 @@ function StageView({ me, reload, setMe }: { me: Me; reload: () => void; setMe: (
 
 const ev = (me: Me) => me.event
 
+/** The gift exchange day: where and when, and a short checklist so nobody is left without a gift. */
+function EventDay({ me }: { me: Me }) {
+  const e = me.event
+  const r = me.registration
+  const checks: [string, boolean][] = [
+    ['Gift wrapped, with your colleague\'s name on it (not yours)', !!r?.gift_ready || !!r?.gift_dropped],
+    ['Gift handed in at the collection point', !!r?.gift_dropped],
+    ['Secret kept until the reveal', true],
+  ]
+  return (
+    <Panel className="event-day relative overflow-hidden bg-navy-900 text-white">
+      <div className="grid items-center gap-6 md:grid-cols-[1fr_auto]">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-honey-300">Gift exchange day</p>
+          <h2 className="font-display mt-2 text-4xl font-semibold sm:text-5xl">Today is the day, {me.employee.first_name}!</h2>
+          <div className="mt-5 flex flex-wrap gap-3">
+            {e.event_time && <div className="rounded-2xl bg-white/10 px-4 py-3"><p className="text-xs uppercase tracking-[0.18em] text-navy-100">Time</p><p className="font-display text-2xl font-semibold text-honey-300">{e.event_time}</p></div>}
+            {e.venue && <div className="rounded-2xl bg-white/10 px-4 py-3"><p className="text-xs uppercase tracking-[0.18em] text-navy-100">Where</p><p className="font-display text-2xl font-semibold text-honey-300">{e.venue}</p></div>}
+          </div>
+          <ul className="mt-6 space-y-2" aria-label="Before the exchange">
+            {checks.map(([t, ok]) => (
+              <li key={t} className="flex items-start gap-3 text-sm">
+                <span aria-hidden="true" className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${ok ? 'bg-pine-600 text-white' : 'border border-white/40 text-transparent'}`}>✓</span>
+                <span className={ok ? 'text-white' : 'text-navy-100'}>{t}<span className="sr-only">{ok ? ' (done)' : ' (to do)'}</span></span>
+              </li>
+            ))}
+          </ul>
+          {!r?.gift_dropped && <p className="mt-4 text-sm text-honey-300">Your gift has not reached the desk yet. Please hand it in before the exchange so nobody is left out.</p>}
+        </div>
+        <Buzzy mood="cheer" size={170} className="mx-auto" />
+      </div>
+    </Panel>
+  )
+}
+
+/** After the exchange, once HR turns it on: who was my Secret Santa. Opened by a tap, never shown by surprise. */
+function SantaReveal({ me }: { me: Me }) {
+  const [santa, setSanta] = useState<MySanta | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  return (
+    <Panel className="card-up">
+      <div className="grid items-center gap-6 md:grid-cols-[auto_1fr]">
+        <Buzzy mood={santa ? 'cheer' : 'think'} size={120} className="mx-auto" />
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-holly-600">The big reveal</p>
+          {santa ? (
+            <>
+              <p className="mt-1 text-slate-600">Your Secret Santa was</p>
+              <h2 className="font-display mt-1 text-4xl font-semibold text-navy-900">{santa.santa_name}</h2>
+              <p className="mt-1 text-slate-600">{[santa.santa_designation, santa.santa_department].filter(Boolean).join(' · ')}</p>
+              <p className="mt-4 text-sm text-slate-600">Why not stop by and say thank you, {me.employee.first_name}?</p>
+            </>
+          ) : (
+            <>
+              <h2 className="font-display mt-1 text-3xl font-semibold text-navy-900">Who was your Secret Santa?</h2>
+              <p className="mt-2 text-slate-600">The HR team has opened the reveal. Only you can see your own Santa.</p>
+              {error && <div className="mt-3"><Alert tone="error">{error}</Alert></div>}
+              <div className="mt-4">
+                <Button busy={busy} onClick={async () => {
+                  setBusy(true)
+                  try { setSanta(await api<MySanta>('/portal/my-santa')) } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+                }}>Reveal my Secret Santa</Button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </Panel>
+  )
+}
+
 function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?: boolean }) {
   const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const seenKey = `gg-opened-${me.employee.employee_code}`
@@ -203,8 +287,9 @@ function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-honey-300">Your match is ready</p>
         <h2 className="font-display mt-2 text-3xl font-semibold sm:text-4xl">Your Golden Gift</h2>
         <button type="button" onClick={() => open()} disabled={phase === 'opening'} aria-label="Open my Golden Gift"
-          className={`relative mx-auto mt-6 block h-56 w-56 ${phase === 'opening' ? 'gift-opening' : 'gift-idle'}`}>
-          <GoldenGiftArt />
+          className={`relative mx-auto mt-6 block h-56 w-56 ${phase === 'opening' ? 'gift-opening' : ''}`}>
+          {/* The shake is on the artwork, not the button, so the tap target stays still. */}
+          <span className={`block h-full w-full ${phase === 'opening' ? '' : 'gift-idle'}`}><GoldenGiftArt /></span>
         </button>
         <p className="mt-4 text-navy-100">{phase === 'opening' ? 'Opening...' : 'Tap the gift to see who you are surprising this Christmas.'}</p>
         <button type="button" className="mt-3 text-xs font-semibold text-navy-100/80 underline underline-offset-4" onClick={() => open(true)}>Skip the animation</button>
@@ -351,7 +436,7 @@ function Withdraw({ setMe }: { setMe: (m: Me) => void }) {
 
 function Details({ me }: { me: Me }) {
   const e = me.event
-  const rows: [string, ReactNode][] = ([['Gift exchange', fmtDate(e.event_date)], ['Budget', e.gift_budget], ['Venue', e.venue]] as [string, string | null][])
+  const rows: [string, ReactNode][] = ([['Gift exchange', [fmtDate(e.event_date), e.event_time].filter((x) => x && x !== '-').join(', ')], ['Budget', e.gift_budget], ['Venue', e.venue]] as [string, string | null][])
     .filter(([, v]) => v && v !== '-') as [string, ReactNode][]
   return (
     <Panel>

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { api, fmtDate, fmtDateTime } from '../api'
-import { Alert, Badge, Button, Card, Empty, Field, inputCls, PageHeader, Spinner, Stat, Table, td } from '../components/ui'
+import { Alert, Badge, Button, Card, Empty, Field, inputCls, PageHeader, Spinner, Stat, Table, td, useConfirm } from '../components/ui'
 import { useFlash, useLoad } from '../hooks'
 import { useAdmin } from './AdminContext'
 
@@ -118,6 +118,41 @@ function TaskEditor({ t, onSave, onDelete }: { t: Task; onSave: (b: Partial<Task
 interface GiftRow { employee_id: number; employee_code: string; name: string; department: string | null; gift_ready: boolean; gift_ready_at: string | null; gift_dropped: boolean; gift_dropped_at: string | null }
 interface GiftList { items: GiftRow[]; total: number; ready: number; dropped: number }
 
+/** After the exchange HR may let every participant see who their own Secret Santa was. */
+function RevealSantas() {
+  const { event, can, refreshEvents } = useAdmin()
+  const { ask, dialog } = useConfirm()
+  const flash = useFlash()
+  if (!event || !['ASSIGNMENTS_RELEASED', 'EVENT_COMPLETED'].includes(event.status)) return null
+  const revealed = !!event.santas_revealed_at
+  const set = (on: boolean) => ask(on ? 'Reveal Secret Santas' : 'Hide the reveal',
+    on ? 'Every participant will be able to see who their own Secret Santa was on their personal page. Nobody sees anyone else\'s pair. Do this after the gifts are exchanged.'
+      : 'Participants will no longer see who their Secret Santa was.',
+    async () => {
+      await api(`/events/${event.id}/reveal-santas`, { body: { revealed: on } })
+      await refreshEvents()
+      flash.ok(on ? 'Secret Santas revealed.' : 'Reveal hidden.')
+    }, on ? 'Reveal Secret Santas' : 'Hide the reveal', on ? 'success' : 'secondary')
+  return (
+    <div className="mb-6">
+      {dialog}
+      <Card title="The big reveal">
+        {flash.msg && <div className="mb-3"><Alert tone={flash.msg.tone}>{flash.msg.text}</Alert></div>}
+        <div className="flex flex-wrap items-center justify-between gap-4 text-sm text-slate-600">
+          <p className="max-w-2xl">
+            {revealed ? <>Revealed on {fmtDateTime(event.santas_revealed_at)}. Each participant can see who their own Secret Santa was.</>
+              : event.can_reveal_santas ? 'Once the gifts are exchanged, let each participant see who their Secret Santa was. Only their own Santa, on their own page.'
+              : `Available from the gift exchange day${event.event_date ? ` (${fmtDate(event.event_date)})` : ''}.`}
+          </p>
+          {can.write && (revealed
+            ? <Button variant="secondary" onClick={() => set(false)}>Hide the reveal</Button>
+            : <Button variant="success" disabled={!event.can_reveal_santas} onClick={() => set(true)}>Reveal Secret Santas</Button>)}
+        </div>
+      </Card>
+    </div>
+  )
+}
+
 export function Gifts() {
   const { event, can } = useAdmin()
   const flash = useFlash()
@@ -142,6 +177,7 @@ export function Gifts() {
     <>
       <PageHeader title="Gift register" subtitle="Track gifts from each Secret Santa. This list shows givers only, never who they are giving to." />
       {flash.msg && <div className="mb-4"><Alert tone={flash.msg.tone}>{flash.msg.text}</Alert></div>}
+      <RevealSantas />
       {loading && !data ? <Spinner /> : data && (
         <>
           {data.total === 0 && <Alert tone="info">The register fills in once participants are approved.</Alert>}
