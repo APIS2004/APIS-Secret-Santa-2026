@@ -15,7 +15,7 @@ const LABEL = {
 /** Anonymous Santa chat. Polls gently only while the page is visible; no push service. */
 export function SantaChat({ recipientName }: { recipientName?: string }) {
   const [chat, setChat] = useState<Chat | null>(null)
-  const [picked, setTab] = useState<'santa' | 'recipient'>('santa')
+  const [picked, setTab] = useState<'santa' | 'recipient' | null>(null)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -27,8 +27,11 @@ export function SantaChat({ recipientName }: { recipientName?: string }) {
     const t = window.setInterval(() => { if (document.visibilityState === 'visible') load() }, 30000)
     return () => window.clearInterval(t)
   }, [load])
-  // Someone who is only a Santa (or only a recipient) has one thread: show it whatever was picked.
-  const tab = chat?.threads.some((t) => t.role === picked) ? picked : (chat?.threads[0]?.role ?? picked)
+  // Until the person picks a tab, open the conversation with the newest message from the other person,
+  // so a note from their Secret Santa is not hidden behind the other tab.
+  const lastFromThem = (t: Thread) => t.messages.filter((m) => !m.mine).at(-1)?.created_at ?? ''
+  const auto = chat?.threads.slice().sort((a, b) => lastFromThem(b).localeCompare(lastFromThem(a)))[0]?.role
+  const tab: 'santa' | 'recipient' = (picked && chat?.threads.some((t) => t.role === picked) ? picked : auto) ?? 'santa'
   const thread = chat?.threads.find((t) => t.role === tab)
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [thread?.messages.length])
 

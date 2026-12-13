@@ -52,4 +52,7 @@ Always-on availability is not promised on the free Render plan.
 - Backend: 69 tests pass (`uv run python -m pytest -q`), including new tests for link validation, links reaching the Santa and the email, chat anonymity, report and hide, limits, the wall, and Insights.
 - Database migration `f6c9e1a3b5d7` upgrades, downgrades and matches the models (`alembic check`: no differences).
 - Frontend: TypeScript build check passes; lint has no errors.
-- **Not yet tested**: the new screens in a real browser and on phones, and the production build (this PC cannot run Vite). These are checked after the push, from the CI build.
+- CI run 49179641147 (commit bf7e5ba): frontend build, backend, browser end-to-end and Docker jobs all passed.
+- Browser walkthrough on the CI build (desktop and 375 px phone width, synthetic employees only): Buzzy's story advances; registration with a gift link; WhatsApp invite carries only the form link; Golden Gift chime (8 tones) and both vibrations fire; share card renders 1080 x 1080 without the match; wall note posts; chat message reaches the recipient as "Your Secret Santa"; report reaches HR without names; Insights and the four WhatsApp reminders are correct; no sideways scrolling on the phone.
+- Fixed after the walkthrough (in the next build): link boxes refused addresses typed without "https://"; the chat opened on the wrong tab for a recipient with a new message; two Insights wording fixes.
+- Not tested: real Android and iPhone devices (vibration, share sheet, install to home screen) and the offline page on a phone.

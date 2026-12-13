@@ -44,7 +44,7 @@ export default function Insights() {
       <PageHeader title="Insights" subtitle="Counts only, never names. Built from the app's own data; nothing is sent to an outside service." />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <Stat label="In the draw" value={data.engagement.draw_size} />
-        <Stat label="Median time to confirm email" value={data.median_hours_to_confirm == null ? '-' : `${data.median_hours_to_confirm} h`} />
+        <Stat label="Median time to confirm email" value={data.median_hours_to_confirm == null ? '-' : data.median_hours_to_confirm < 1 ? 'Under 1 h' : `${data.median_hours_to_confirm} h`} />
         <Stat label="Chat conversations" value={data.engagement.chat_threads} hint={`${data.engagement.chat_messages} messages`} />
         <Stat label="Thank-you notes" value={data.engagement.wall_notes} />
       </div>
@@ -70,7 +70,7 @@ export default function Insights() {
           )}
         </Card>
         <Card title="Feedback">
-          {!fb.responses ? <Empty>No feedback yet. It opens after the draw.</Empty> : (
+          {!fb.responses ? <Empty>{['ASSIGNMENTS_RELEASED', 'EVENT_COMPLETED'].includes(data.event.status) ? 'No feedback yet.' : 'No feedback yet. It opens after the draw.'}</Empty> : (
             <>
               <p className="text-sm text-muted"><strong className="text-ink">{fb.responses}</strong> responses{fb.average_rating ? <>, average <strong className="text-ink">{fb.average_rating}/5</strong></> : null}</p>
               <div className="mt-4"><Bars rows={fb.ratings.slice().reverse().map((r) => ({ label: `${r.stars} star${r.stars > 1 ? 's' : ''}`, count: r.count, pct: Math.round((r.count / fb.responses) * 100) }))} unit="responses" /></div>

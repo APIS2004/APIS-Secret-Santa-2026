@@ -117,7 +117,7 @@ export function PreferenceFields({ v, set }: { v: Prefs; set: <K extends keyof P
         <p className="mt-1 text-[13px] text-muted">Optional. Up to three shop links, so your Secret Santa can see exactly what you mean.</p>
         <div className="mt-2 space-y-2">
           {[0, 1, 2].slice(0, Math.min(3, v.wishlist_links.filter(Boolean).length + 1)).map((i) => (
-            <input key={i} type="url" inputMode="url" autoCapitalize="none" spellCheck={false} maxLength={500} className={inputCls}
+            <input key={i} type="text" inputMode="url" autoCapitalize="none" spellCheck={false} maxLength={500} className={inputCls}
               aria-label={`Gift idea link ${i + 1}`} placeholder="https://www.example.com/the-thing-i-would-love"
               value={v.wishlist_links[i] ?? ''}
               onChange={(e) => { const next = [...v.wishlist_links]; next[i] = e.target.value; set('wishlist_links', next) }} />
