@@ -30,8 +30,14 @@ class ImportResult:
     updated: int = 0
     unchanged: int = 0
     skipped: int = 0
+    total_rows: int = 0
     errors: list[str] = field(default_factory=list)
     columns: dict[str, str] = field(default_factory=dict)
+    defaults_applied: dict[str, str] = field(default_factory=dict)
+    missing_email: list[str] = field(default_factory=list)  # "CODE Name"
+    personal_email: list[str] = field(default_factory=list)  # address not on an official domain
+    departments: dict[str, int] = field(default_factory=dict)
+    committed: bool = False
 
 
 def _norm(h: object) -> str:
@@ -72,7 +78,16 @@ def _clean(v: object) -> str | None:
     return s or None
 
 
-def import_employees(db: Session, filename: str, content: bytes) -> ImportResult:
+def import_employees(
+    db: Session,
+    filename: str,
+    content: bytes,
+    *,
+    default_location: str | None = None,
+    default_status: str | None = None,
+    official_domains: tuple[str, ...] = ("apisindia.com",),
+) -> ImportResult:
+    """Upsert the master into the session. The caller commits (import) or rolls back (preview)."""
     rows = _rows_from_file(filename, content)
     result = ImportResult()
     # Find the header row: first row containing the required columns.
@@ -85,7 +100,14 @@ def import_employees(db: Session, filename: str, content: bytes) -> ImportResult
     if header_index is None:
         raise ValueError("Could not find header row with employee code and name columns.")
     mapping = _map_headers(rows[header_index])
-    result.columns = {k: str(rows[header_index][v]) for k, v in mapping.items()}
+    result.columns = {k: str(rows[header_index][v]).strip() for k, v in mapping.items()}
+    # A master without these columns (e.g. a Head Office list) gets the values HR chose for the whole file.
+    defaults = {}
+    if "location" not in mapping and default_location:
+        defaults["location"] = default_location.strip()
+    if "employment_status" not in mapping and default_status:
+        defaults["employment_status"] = default_status.strip()
+    result.defaults_applied = defaults
 
     existing = {e.employee_code: e for e in db.scalars(select(Employee))}
     seen: set[str] = set()
@@ -103,16 +125,29 @@ def import_employees(db: Session, filename: str, content: bytes) -> ImportResult
             result.errors.append(f"Row {line_no}: duplicate employee code {code}.")
             continue
         seen.add(code)
+        result.total_rows += 1
+        values.update(defaults)
+        label = f"{code} {values['name']}"
         if values.get("email"):
             values["email"] = values["email"].lower()
+            if values["email"].rsplit("@", 1)[-1] not in official_domains:
+                result.personal_email.append(label)
+        dept = values.get("department") or "(none)"
+        result.departments[dept] = result.departments.get(dept, 0) + 1
         emp = existing.get(code)
+        if emp is not None and not values.get("email") and emp.email and emp.email_source == "employee":
+            values.pop("email", None)  # keep the address the employee gave until HR's master has one
+        elif values.get("email"):
+            values["email_source"] = "master"
+        if not values.get("email") and not (emp is not None and emp.email):
+            result.missing_email.append(label)
         if emp is None:
             db.add(Employee(**values))
             result.created += 1
         else:
             changed = False
             for k, v in values.items():
-                if k in mapping and getattr(emp, k) != v:
+                if getattr(emp, k) != v:
                     setattr(emp, k, v)
                     changed = True
             if changed:

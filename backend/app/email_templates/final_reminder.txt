@@ -4,6 +4,9 @@ The gift exchange for {{ event_name }} is almost here. Please bring your wrapped
 {% if event_date %}Gift exchange: {{ event_date }}
 {% endif %}{% if venue %}Venue: {{ venue }}
 {% endif %}
+Open my Secret Santa page (personal link, please do not forward):
+{{ link }}
+
 Regards,
 APIS HR Team
 APIS India Limited

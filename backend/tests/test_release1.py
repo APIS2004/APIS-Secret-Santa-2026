@@ -1,0 +1,242 @@
+"""Release 1 journey: master import preview, prefilled registration, personal page, Golden Gift, gift register, HR ops.
+
+The master below is synthetic but has the same shape as the real HO list: the same headers, no location or status
+columns, one employee with a personal address and one with no email.
+"""
+
+import io
+from datetime import datetime, timedelta, timezone
+
+from fastapi.testclient import TestClient
+from openpyxl import Workbook
+from sqlalchemy import select
+
+from app.database import SessionLocal
+from app.main import app
+from app.models import Employee
+from tests.conftest import approve_draw, extract_token, login, outbox_file, outbox_messages
+
+NOW = datetime.now(timezone.utc)
+HEADERS = ["Sr. no.", "Employee Code", "Employee Name", "Department ", "Designation", "Category", "Cadre", "Grade", "Email Id"]
+ROWS = [
+    [1, "HO0001", "Asha Rao", "Finance & Accounts", "Manager", "HO", "M", "M2", "asha.rao@apisindia.com"],
+    [2, "HO0002", "Vikram Singh", "Marketing", "Executive", "HO", "O", "O5", "Vikram.Singh@apisindia.com"],
+    [3, "HO0003", "Neha Gupta", "Information Technology", "Engineer", "HO", "O", "O4", "neha.personal@gmail.com"],
+    [4, "NA0004", "RAHUL MEHTA", "Admin & Facilities", None, "HO", None, None, None],
+    [5, "SL00005", "Kiran Das", "Sales", "Area Manager", "Sales", "M", "M1", "kiran.das@apisindia.com"],
+]
+
+
+def master_xlsx() -> bytes:
+    wb = Workbook()
+    ws = wb.active
+    ws.append(HEADERS)
+    for r in ROWS:
+        ws.append(r)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def upload(c: TestClient, commit: bool):
+    return c.post("/api/v1/employees/import", data={"commit": str(commit).lower()},
+                  files={"file": ("HO manpower list.xlsx", master_xlsx(),
+                                  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")})
+
+
+def tick(c):
+    assert c.post("/api/v1/internal/tick", headers={"x-cron-secret": "cron-secret-for-tests-123456"}).status_code == 200
+
+
+def open_event(c: TestClient) -> int:
+    r = c.post("/api/v1/events", json={
+        "name": "APIS Secret Santa 2026", "event_date": (NOW + timedelta(days=10)).date().isoformat(),
+        "registration_start": (NOW - timedelta(hours=1)).isoformat(), "registration_end": (NOW + timedelta(days=2)).isoformat(),
+        "assignment_release_at": (NOW + timedelta(days=3)).isoformat(), "gift_budget": "Rs 500",
+        "allowed_email_domains": "apisindia.com", "require_master_match": True,
+    })
+    assert r.status_code == 200, r.text
+    eid = r.json()["id"]
+    for action in ("approve", "open_registration"):
+        assert c.post(f"/api/v1/events/{eid}/actions/{action}").status_code == 200
+    return eid
+
+
+def register(code: str, **extra):
+    body = {"employee_code": code, "consent": True, "gift_preference": "Books", "interests": "Music", "avoid": "Perfume"}
+    body.update(extra)
+    return TestClient(app).post("/api/v1/public/register", json=body)
+
+
+def confirm(eid: int, emp_id: int) -> TestClient:
+    """Clicks the emailed link in a fresh browser; returns that browser, now signed in to the personal page."""
+    browser = TestClient(app)
+    token = extract_token(outbox_file(f"registration_received_{eid}_{emp_id}_"))
+    r = browser.post("/api/v1/public/confirm", json={"token": token})
+    assert r.status_code == 200, r.text
+    browser.headers["x-csrf-token"] = browser.get("/api/v1/portal/me").json()["csrf_token"]
+    return browser
+
+
+def ids() -> dict[str, int]:
+    with SessionLocal() as db:
+        return {e.employee_code: e.id for e in db.scalars(select(Employee))}
+
+
+def test_master_import_preview_then_commit(client):
+    login(client)
+    open_event(client)
+    r = upload(client, commit=False)
+    assert r.status_code == 200, r.text
+    p = r.json()
+    assert not p["committed"] and p["total_rows"] == 5 and p["created"] == 5
+    assert p["columns"]["email"] == "Email Id" and p["columns"]["department"] == "Department"
+    assert p["defaults_applied"] == {"location": "Head Office", "employment_status": "Active"}
+    assert p["missing_email"] == ["NA0004 RAHUL MEHTA"]
+    assert p["personal_email"] == ["HO0003 Neha Gupta"]
+    assert client.get("/api/v1/employees").json()["total"] == 0  # preview saved nothing
+
+    r = upload(client, commit=True)
+    assert r.json()["committed"] and r.json()["created"] == 5
+    emps = {e["employee_code"]: e for e in client.get("/api/v1/employees").json()["items"]}
+    assert emps["HO0002"]["email"] == "vikram.singh@apisindia.com"
+    assert emps["HO0001"]["eligible"] and emps["HO0003"]["eligible"]
+    assert emps["NA0004"]["ineligible_reasons"] == ["Missing email"]
+    # Importing the same file again changes nothing.
+    again = upload(client, commit=True).json()
+    assert again["created"] == 0 and again["unchanged"] == 5
+
+
+def test_employee_journey_end_to_end(client):
+    login(client)
+    eid = open_event(client)
+    upload(client, commit=True)
+    emp = ids()
+
+    # Step 1: find yourself. Name comes from the master; the email is masked.
+    anon = TestClient(app)
+    found = anon.post("/api/v1/public/lookup", json={"employee_code": "ho0001"}).json()
+    assert found["found"] and found["name"] == "Asha Rao" and found["email_masked"] == "a******o@apisindia.com"
+    assert not found["needs_email"] and found["registration_status"] is None
+    assert anon.post("/api/v1/public/lookup", json={"employee_code": "XX999"}).json() == {"found": False, "require_master_match": True}
+    assert anon.post("/api/v1/public/lookup", json={"employee_code": "NA0004"}).json()["needs_email"]
+
+    # Unknown codes are refused when the master is required.
+    assert register("XX999", name="Stranger", email="x@apisindia.com", department="IT").status_code == 409
+    # Someone cannot redirect a colleague's confirmation to their own inbox.
+    assert register("HO0001", email="someone.else@apisindia.com").status_code == 409
+
+    # Master email is used without typing it; a personal address from the master is accepted as is.
+    for code in ("HO0001", "HO0002", "HO0003", "SL00005"):
+        r = register(code)
+        assert r.status_code == 200 and r.json()["status"] == "registered", r.text
+    # The employee with no email in the master gives one; HR sees it flagged.
+    assert register("NA0004").status_code == 400
+    assert register("NA0004", email="rahul.m@gmail.com").json()["status"] == "registered"
+    emps = {e["employee_code"]: e for e in client.get("/api/v1/employees").json()["items"]}
+    assert emps["NA0004"]["email_source"] == "employee" and emps["HO0001"]["email_source"] == "master"
+    # No duplicates.
+    assert register("HO0001").json()["status"] == "already_registered"
+    tick(client)
+
+    # Clicking the confirmation link opens the personal page.
+    pages = {code: confirm(eid, emp[code]) for code in ("HO0001", "HO0002", "HO0003", "NA0004", "SL00005")}
+    me = pages["HO0001"].get("/api/v1/portal/me").json()
+    assert me["stage"] == "waiting" and me["employee"]["first_name"] == "Asha" and me["can_edit_wishes"]
+    assert me["registration"]["gift_preference"] == "Books"
+    assert TestClient(app).get("/api/v1/portal/me").status_code == 401
+
+    # Wishes can change before the draw; the CSRF header is required.
+    r = pages["HO0002"].put("/api/v1/portal/wishes", json={"gift_preference": "Indoor plant", "avoid": "Sweets"})
+    assert r.status_code == 200 and r.json()["registration"]["gift_preference"] == "Indoor plant"
+    nocsrf = TestClient(app, cookies=pages["HO0002"].cookies)
+    assert nocsrf.put("/api/v1/portal/wishes", json={"gift_preference": "x"}).status_code == 403
+
+    # One person withdraws while registration is open.
+    assert pages["SL00005"].post("/api/v1/portal/withdraw").json()["stage"] == "not_registered"
+
+    # HR posts an announcement; it shows on every personal page.
+    a = client.post(f"/api/v1/events/{eid}/announcements", json={"title": "Gift desk opens 22 Dec", "body": "Reception, 10 to 6."})
+    assert a.status_code == 200
+    assert pages["HO0003"].get("/api/v1/portal/me").json()["announcements"][0]["title"] == "Gift desk opens 22 Dec"
+
+    # Before release nobody can open a match.
+    assert pages["HO0001"].get("/api/v1/portal/assignment").status_code == 404
+
+    client.post(f"/api/v1/events/{eid}/actions/close_registration")
+    assert client.post(f"/api/v1/events/{eid}/participants/approve").status_code == 200
+    assert client.post(f"/api/v1/events/{eid}/assignments/generate").status_code == 200
+    approve_draw(client, eid)
+    assert client.post(f"/api/v1/events/{eid}/assignments/release").json()["queued"] == 4
+    assert pages["HO0002"].put("/api/v1/portal/wishes", json={"gift_preference": "late"}).status_code == 409
+
+    # The Golden Gift: each Santa sees exactly one colleague, never themselves, all different.
+    recipients = {}
+    names = {"HO0001": "Asha Rao", "HO0002": "Vikram Singh", "HO0003": "Neha Gupta", "NA0004": "RAHUL MEHTA"}
+    for code in names:
+        me = pages[code].get("/api/v1/portal/me").json()
+        assert me["stage"] == "revealed" and me["assignment_available"]
+        g = pages[code].get("/api/v1/portal/assignment").json()
+        assert g["recipient_name"] in names.values() and g["recipient_name"] != names[code]
+        recipients[code] = g["recipient_name"]
+        if g["recipient_name"] == "Vikram Singh":
+            assert g["gift_preference"] == "Indoor plant" and g["avoid"] == "Sweets"
+    assert len(set(recipients.values())) == 4
+    # The withdrawn employee has no match.
+    assert pages["SL00005"].get("/api/v1/portal/assignment").status_code == 404
+
+    # Gift register: Santa marks ready, HR marks dropped; it never names recipients.
+    assert pages["HO0001"].post("/api/v1/portal/gift-ready", json={"ready": True}).json()["registration"]["gift_ready"]
+    reg = client.get(f"/api/v1/events/{eid}/gifts").json()
+    assert reg["total"] == 4 and reg["ready"] == 1
+    assert not any(n in str(reg) for n in ("recipient",))
+    assert client.post(f"/api/v1/events/{eid}/gifts/{emp['HO0002']}", json={"dropped": True}).status_code == 200
+    reg = client.get(f"/api/v1/events/{eid}/gifts").json()
+    assert reg["dropped"] == 1 and reg["ready"] == 2
+
+    # Match emails carry a personal link back to the page.
+    tick(client)
+    mail = outbox_file(f"assignment_{eid}_{emp['HO0001']}_v1")
+    assert "/santa/open?token=" in mail.replace("=\n", "").replace("=3D", "=")
+
+
+def test_request_link_and_open_page(client):
+    login(client)
+    eid = open_event(client)
+    upload(client, commit=True)
+    emp = ids()
+    register("HO0001")
+    tick(client)
+    anon = TestClient(app)
+    generic = anon.post("/api/v1/portal/request-link", json={"employee_code": "HO0002"}).json()
+    assert "email_masked" not in generic  # not registered: nothing revealed, nothing sent
+    r = anon.post("/api/v1/portal/request-link", json={"employee_code": "ho0001"}).json()
+    assert r["email_masked"] == "a******o@apisindia.com"
+    anon.post("/api/v1/portal/request-link", json={"employee_code": "HO0001"})  # pressing twice sends one email
+    tick(client)
+    links = [m for m in outbox_messages() if "Your Secret Santa page" in m]
+    assert len(links) == 1
+    token = extract_token(links[0])
+    phone, desk = TestClient(app), TestClient(app)
+    assert phone.post("/api/v1/portal/session", json={"token": token}).status_code == 200
+    assert desk.post("/api/v1/portal/session", json={"token": token}).status_code == 200  # works on two devices
+    me = desk.get("/api/v1/portal/me").json()
+    assert me["employee"]["employee_code"] == "HO0001" and me["registration"]["confirmed"]  # the link proved the inbox
+    assert anon.post("/api/v1/portal/session", json={"token": "x" * 43}).status_code == 400
+    assert eid
+
+
+def test_readiness_checklist(client):
+    login(client)
+    eid = open_event(client)
+    t = client.get(f"/api/v1/events/{eid}/tasks").json()
+    assert t["total"] >= 20 and t["done"] == 0
+    first = t["items"][0]
+    assert first["due_date"] is not None and first["owner"] == "HR"
+    r = client.put(f"/api/v1/events/{eid}/tasks/{first['id']}", json={"status": "done", "owner": "Abhay", "notes": "Agreed"})
+    assert r.status_code == 200 and r.json()["status"] == "done"
+    assert client.put(f"/api/v1/events/{eid}/tasks/{first['id']}", json={"status": "maybe"}).status_code == 400
+    new = client.post(f"/api/v1/events/{eid}/tasks", json={"title": "Order the cake", "category": "Event day"}).json()
+    assert client.get(f"/api/v1/events/{eid}/tasks").json()["total"] == t["total"] + 1
+    assert client.delete(f"/api/v1/events/{eid}/tasks/{new['id']}").status_code == 200
+    assert client.get(f"/api/v1/events/{eid}/tasks").json()["done"] == 1

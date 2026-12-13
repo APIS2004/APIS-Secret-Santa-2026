@@ -6,6 +6,9 @@ You will receive your assignment by email{% if assignment_date %} around {{ assi
 
 If anything changes, reply to this email or contact the HR team.
 
+Open my Secret Santa page (personal link, please do not forward):
+{{ link }}
+
 Regards,
 APIS HR Team
 APIS India Limited

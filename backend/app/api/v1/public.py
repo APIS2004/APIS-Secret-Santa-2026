@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.ratelimit import limit
 from app.core.security import hash_token
 from app.database import get_db
-from app.deps import client_ip
+from app.deps import client_ip, create_session
 from app.models import AccessToken, Employee, Event, EventStatus, Feedback, Registration, RegStatus, as_utc, utcnow
 from app.services.audit import audit
 from app.services.eligibility import ineligibility_reasons
@@ -56,7 +56,50 @@ def get_public_event(db: Session = Depends(get_db)):
             "departments": _split(event.departments),
             "locations": _split(event.eligible_locations),
             "require_email_verification": event.require_email_verification,
+            "require_master_match": event.require_master_match,
         }
+    }
+
+
+def mask_email(email: str | None) -> str | None:
+    if not email or "@" not in email:
+        return None
+    local, domain = email.split("@", 1)
+    return f"{local[0]}{'*' * max(len(local) - 2, 1)}{local[-1] if len(local) > 1 else ''}@{domain}"
+
+
+class LookupIn(BaseModel):
+    employee_code: str = Field(min_length=1, max_length=64)
+
+
+@router.post("/lookup")
+def lookup(body: LookupIn, request: Request, db: Session = Depends(get_db)):
+    """Step 1 of the form: find the employee in the HR master so the form can be prefilled.
+
+    Shows the name and department (known inside the office) and only a masked email.
+    """
+    limit(request, "public_lookup", 300, 600)  # office NAT: many employees share one address
+    event = public_event(db)
+    if event is None:
+        raise HTTPException(409, "Registration is not open right now.")
+    code = body.employee_code.strip().upper()
+    emp = db.scalar(select(Employee).where(func.upper(Employee.employee_code) == code))
+    if emp is None:
+        return {"found": False, "require_master_match": event.require_master_match}
+    reg = db.scalar(select(Registration).where(Registration.event_id == event.id, Registration.employee_id == emp.id))
+    reasons = [r for r in ineligibility_reasons(emp, event) if r != "Missing email"]
+    return {
+        "found": True,
+        "employee_code": emp.employee_code,
+        "name": emp.name,
+        "department": emp.department,
+        "designation": emp.designation,
+        "email_masked": mask_email(emp.email),
+        "needs_email": not emp.email,
+        "eligible": not reasons,
+        "reasons": reasons,
+        "registration_status": reg.status if reg else None,
+        "confirmed": bool(reg and reg.email_verified_at),
     }
 
 
@@ -90,9 +133,10 @@ def event_calendar(db: Session = Depends(get_db)):
 
 class SelfRegistrationIn(BaseModel):
     employee_code: str = Field(min_length=1, max_length=64)
-    name: str = Field(min_length=2, max_length=200)
-    email: EmailStr
-    department: str = Field(min_length=1, max_length=120)
+    # Name, email and department come from the HR master. They are only needed when the master has no value.
+    name: str | None = Field(None, max_length=200)
+    email: EmailStr | None = None
+    department: str | None = Field(None, max_length=120)
     designation: str | None = Field(None, max_length=120)
     location: str | None = Field(None, max_length=120)
     gift_preference: str | None = Field(None, max_length=500)
@@ -144,36 +188,52 @@ def self_register(body: SelfRegistrationIn, request: Request, db: Session = Depe
     if event is None or not registration_is_open(event):
         raise HTTPException(409, "Registration is not open right now.")
 
-    email = body.email.lower().strip()
     code = body.employee_code.strip().upper()
-    domains = [d.lower() for d in _split(event.allowed_email_domains)]
-    if domains and email.rsplit("@", 1)[-1] not in domains:
-        raise HTTPException(400, f"Please use your official email address ({', '.join('@' + d for d in domains)}).")
-
     by_code = db.scalar(select(Employee).where(func.upper(Employee.employee_code) == code))
-    by_email = db.scalar(select(Employee).where(func.lower(Employee.email) == email))
-    if by_email is not None and by_email.employee_code.upper() != code:
-        raise HTTPException(409, "This email is already used with a different employee ID. Please check your details or contact HR.")
-    if by_code is not None and by_code.email and by_code.email.lower() != email:
-        raise HTTPException(409, "This employee ID is registered with a different email. Please check your details or contact HR.")
     if by_code is None and event.require_master_match:
         raise HTTPException(409, "We could not find this employee ID in the HR records. Please contact HR.")
+    typed = body.email.lower().strip() if body.email else None
+
+    if by_code is not None and by_code.email:
+        # The HR master is the source of truth: the confirmation goes to the address HR holds.
+        if typed and typed != by_code.email.lower():
+            raise HTTPException(409, "This employee ID is registered with a different email. Please check your details or contact HR.")
+        email = by_code.email.lower()
+    else:
+        if not typed:
+            raise HTTPException(400, "Please enter your email address.")
+        email = typed
+        if by_code is None:
+            # Not in the master at all (open registration): official addresses only.
+            domains = [d.lower() for d in _split(event.allowed_email_domains)]
+            if domains and email.rsplit("@", 1)[-1] not in domains:
+                raise HTTPException(400, f"Please use your official email address ({', '.join('@' + d for d in domains)}).")
+        by_email = db.scalar(select(Employee).where(func.lower(Employee.email) == email))
+        if by_email is not None and by_email.employee_code.upper() != code:
+            raise HTTPException(409, "This email is already used with a different employee ID. Please check your details or contact HR.")
 
     locations = _split(event.eligible_locations)
     location = _clean(body.location) or (locations[0] if len(locations) == 1 else None)
     emp = by_code
     if emp is None:
+        if not _clean(body.name) or len(body.name.strip()) < 2 or not _clean(body.department):
+            raise HTTPException(400, "Please enter your full name and department.")
         emp = Employee(employee_code=code, name=body.name.strip(), email=email, department=body.department.strip(),
-                       designation=_clean(body.designation), location=location, employment_status="Active", source="self")
+                       designation=_clean(body.designation), location=location, employment_status="Active", source="self",
+                       email_source="employee")
         db.add(emp)
         db.flush()
     elif emp.source == "self":
         # Self-created records may be corrected by the employee; HR master records are never overwritten.
-        emp.name, emp.department = body.name.strip(), body.department.strip()
+        if _clean(body.name):
+            emp.name = body.name.strip()
+        if _clean(body.department):
+            emp.department = body.department.strip()
         emp.designation = _clean(body.designation) or emp.designation
         emp.location = location or emp.location
     elif not emp.email:
         emp.email = email
+        emp.email_source = "employee"  # the master had no address: HR checks it on the Employees page
 
     if reasons := ineligibility_reasons(emp, event):
         db.rollback()
@@ -207,20 +267,23 @@ def self_register(body: SelfRegistrationIn, request: Request, db: Session = Depe
     reg.avoid = _clean(body.avoid)
     reg.wishlist = _clean(body.wishlist)
     reg.gift_image, reg.gift_image_type = image if image else (None, None)
+    reg.rules_accepted_at = utcnow()
     if not event.require_email_verification:
         reg.email_verified_at = utcnow()
     db.flush()
     template = "registration_received" if event.require_email_verification else "registration_confirmation"
     enqueue(db, key=f"{template}:{event.id}:{emp.id}:{stamp}", template=template, to_email=email,
             event_id=event.id, employee_id=emp.id)
+    masked = mask_email(email)
     audit(db, "public.registered", actor_type="employee", actor_id=emp.id, actor_label=email, ip=client_ip(request),
           entity="registration", entity_id=reg.id, details={"code": code})
     db.commit()
     if event.require_email_verification:
-        msg = "Almost done! Check your inbox and click the link to confirm your registration."
+        msg = f"Almost done! We have emailed {masked}. Click the link in it to confirm your place in the draw."
     else:
-        msg = "You are registered! A confirmation email is on its way."
-    return {"status": "registered", "message": msg, "verification_required": event.require_email_verification}
+        msg = f"You are in! A confirmation email is on its way to {masked}."
+    return {"status": "registered", "message": msg, "verification_required": event.require_email_verification,
+            "email_masked": masked}
 
 
 class TokenIn(BaseModel):
@@ -236,8 +299,11 @@ def _token(db: Session, raw: str, purpose: str) -> AccessToken:
 
 
 @router.post("/confirm")
-def confirm_registration(body: TokenIn, request: Request, db: Session = Depends(get_db)):
-    """One click from the email: proves the address belongs to the person who registered. Safe to click twice."""
+def confirm_registration(body: TokenIn, request: Request, response: Response, db: Session = Depends(get_db)):
+    """One click from the email: proves the address belongs to the person who registered. Safe to click twice.
+
+    Also signs the employee in to their personal page (the link reached their inbox).
+    """
     limit(request, "public_confirm", 120, 300)
     tok = _token(db, body.token, "confirm")
     reg = db.scalar(select(Registration).where(Registration.event_id == tok.event_id, Registration.employee_id == tok.employee_id))
@@ -252,6 +318,7 @@ def confirm_registration(body: TokenIn, request: Request, db: Session = Depends(
                 to_email=reg.employee.email, event_id=event.id, employee_id=reg.employee_id)
         audit(db, "public.confirmed", actor_type="employee", actor_id=reg.employee_id, actor_label=reg.employee.email,
               ip=client_ip(request), entity="registration", entity_id=reg.id)
+    create_session(db, response, request, kind="employee", employee_id=reg.employee_id, event_id=event.id)
     db.commit()
     return {"status": "confirmed" if first else "already_confirmed", "name": reg.employee.name.split(" ")[0],
             "event": {"name": event.name, "event_date": event.event_date, "assignment_release_at": event.assignment_release_at,

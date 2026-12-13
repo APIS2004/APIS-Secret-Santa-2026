@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p><p>Here is your personal link to your <strong>{{ event_name }}</strong> page. Use it to check your status, update your wishes and, once the draw is done, open your Golden Gift.</p><p style="margin:24px 0;"><a href="{{ link }}" style="display:inline-block;background:#b3202a;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 24px;border-radius:8px;">Open my Secret Santa page</a></p><p style="font-size:12px;color:#6b7280;">This link is personal to you and expires on {{ link_expires }}. Please do not forward it. If you did not ask for it, you can ignore this email.</p><p>Regards,<br>APIS HR Team<br>APIS India Limited</p>
+{% endblock %}

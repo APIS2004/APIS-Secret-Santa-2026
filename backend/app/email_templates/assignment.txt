@@ -14,6 +14,9 @@ Your Secret Santa assignment is here. Your assigned colleague is:
 {% endif %}
 Keep your identity secret and make this Christmas special!
 
+Open my Golden Gift (personal link, please do not forward):
+{{ link }}
+
 Regards,
 APIS HR Team
 APIS India Limited

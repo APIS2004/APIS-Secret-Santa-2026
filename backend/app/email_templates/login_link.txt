@@ -1,0 +1,10 @@
+Hello {{ name }},
+
+Your personal link to your {{ event_name }} page:
+{{ link }}
+
+It expires on {{ link_expires }}. Please do not forward it. If you did not ask for it, ignore this email.
+
+Regards,
+APIS HR Team
+APIS India Limited

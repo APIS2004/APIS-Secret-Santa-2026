@@ -46,12 +46,20 @@ SUBJECTS = {
     "celebration": "Today is the day: {event}",
     "feedback_request": "How was {event}? Share your feedback",
     "hr_summary": "[HR] {event}: {title}",
+    "login_link": "Your Secret Santa page: {event}",
 }
 # Templates that carry a personal single-use link: (token purpose, page it opens).
 LINK_TEMPLATES = {
     "registration_received": ("confirm", "/confirm"),
     "confirmation_reminder": ("confirm", "/confirm"),
     "feedback_request": ("feedback", "/feedback"),
+    # Personal page link: reusable until it expires, so it works from phone and desktop.
+    "login_link": ("login", "/santa/open"),
+    "registration_confirmation": ("login", "/santa/open"),
+    "assignment": ("login", "/santa/open"),
+    "gift_reminder": ("login", "/santa/open"),
+    "final_reminder": ("login", "/santa/open"),
+    "celebration": ("login", "/santa/open"),
 }
 RETRY_DELAYS = [timedelta(minutes=2), timedelta(minutes=10), timedelta(minutes=30)]
 STUCK_AFTER = timedelta(minutes=10)

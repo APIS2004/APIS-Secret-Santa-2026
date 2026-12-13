@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -28,6 +28,7 @@ def employee_out(e: Employee, event: Event | None, reg: Registration | None = No
         "location": e.location,
         "reporting_manager": e.reporting_manager,
         "employment_status": e.employment_status,
+        "email_source": e.email_source,
         "eligible": event is not None and not reasons,
         "ineligible_reasons": reasons,
         "registration_status": reg.status if reg else None,
@@ -84,17 +85,33 @@ def export_employees(event_id: int | None = None, ctx: AdminContext = Depends(hr
 
 
 @router.post("/employees/import")
-async def import_file(file: UploadFile = File(...), ctx: AdminContext = Depends(hr_admin), db: Session = Depends(get_db)):
+async def import_file(
+    file: UploadFile = File(...),
+    commit: bool = Form(False),
+    default_location: str | None = Form("Head Office"),
+    default_status: str | None = Form("Active"),
+    ctx: AdminContext = Depends(hr_admin),
+    db: Session = Depends(get_db),
+):
+    """Preview first (commit=false: nothing is saved), then import the same file with commit=true."""
     content = await file.read(MAX_UPLOAD + 1)
     if len(content) > MAX_UPLOAD:
         raise HTTPException(413, "File is larger than 5 MB.")
+    event = current_event_or_none(db, None)
+    domains = tuple(d.strip().lower() for d in (event.allowed_email_domains if event else "apisindia.com").split(",") if d.strip())
     try:
-        result = import_employees(db, file.filename or "", content)
+        result = import_employees(db, file.filename or "", content, default_location=default_location,
+                                  default_status=default_status, official_domains=domains or ("apisindia.com",))
     except ValueError as e:
         db.rollback()
         raise HTTPException(400, str(e)) from e
+    if not commit:
+        db.rollback()
+        return result.__dict__
+    result.committed = True
     audit(db, "employees.imported", details={"file": file.filename, "created": result.created, "updated": result.updated,
-                                             "unchanged": result.unchanged, "skipped": result.skipped}, **ctx.audit_kwargs)
+                                             "unchanged": result.unchanged, "skipped": result.skipped,
+                                             "missing_email": len(result.missing_email)}, **ctx.audit_kwargs)
     db.commit()
     return result.__dict__
 
@@ -139,6 +156,8 @@ def update_employee(employee_id: int, body: EmployeeIn, ctx: AdminContext = Depe
     changed = {k: v for k, v in data.items() if getattr(e, k) != v}
     for k, v in changed.items():
         setattr(e, k, v)
+    if "email" in changed:
+        e.email_source = "master"  # set by HR: no longer needs checking
     audit(db, "employee.updated", entity="employee", entity_id=e.id, details={"fields": sorted(changed)}, **ctx.audit_kwargs)
     db.commit()
     return employee_out(e, current_event_or_none(db, None))

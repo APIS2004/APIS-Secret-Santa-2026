@@ -26,7 +26,7 @@ def tick(c: TestClient):
 
 def setup_event(c: TestClient) -> int:
     login(c)
-    r = c.post("/api/v1/employees/import", files={"file": ("master.csv", CSV.encode(), "text/csv")})
+    r = c.post("/api/v1/employees/import", files={"file": ("master.csv", CSV.encode(), "text/csv")}, data={"commit": "true"})
     assert r.status_code == 200, r.text
     assert r.json()["created"] == 7
     now = datetime.now(timezone.utc)
@@ -137,7 +137,8 @@ def test_full_event_flow(client):
     assert client.post(f"/api/v1/events/{eid}/assignments/release").status_code == 409
     approve_draw(client, eid)
 
-    preview = client.get(f"/api/v1/events/{eid}/assignments/preview").json()["items"]
+    assert client.get(f"/api/v1/events/{eid}/assignments/preview").status_code == 400  # no reason given
+    preview = client.get(f"/api/v1/events/{eid}/assignments/preview", params={"reason": "Flow test check of the draw"}).json()["items"]
     mapping = {p["santa_code"]: p["recipient_name"] for p in preview}
 
     r = client.post(f"/api/v1/events/{eid}/assignments/release")

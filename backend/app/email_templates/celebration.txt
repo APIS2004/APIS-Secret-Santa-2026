@@ -5,6 +5,9 @@ Today is the {{ event_name }} gift exchange! Bring your wrapped gift, labelled w
 {% endif %}
 Merry Christmas!
 
+Open my Secret Santa page (personal link, please do not forward):
+{{ link }}
+
 Regards,
 APIS HR Team
 APIS India Limited

@@ -104,6 +104,8 @@ class Employee(Base):
     employment_status: Mapped[str | None] = mapped_column(String(40))
     # master = HR employee master import, self = created from the public registration form
     source: Mapped[str] = mapped_column(String(16), default="master", server_default="master")
+    # master = email came from the HR master; employee = typed by the employee because the master had none (HR to check)
+    email_source: Mapped[str] = mapped_column(String(16), default="master", server_default="master")
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)
 
@@ -212,6 +214,10 @@ class Registration(Base):
     invited_at: Mapped[datetime | None] = mapped_column(TS)
     registered_at: Mapped[datetime | None] = mapped_column(TS)
     withdrawn_at: Mapped[datetime | None] = mapped_column(TS)
+    rules_accepted_at: Mapped[datetime | None] = mapped_column(TS)
+    # Gift register (about this person as a Secret Santa, never about who they give to)
+    gift_ready_at: Mapped[datetime | None] = mapped_column(TS)  # the Santa says the gift is bought and wrapped
+    gift_dropped_at: Mapped[datetime | None] = mapped_column(TS)  # HR received it at the collection desk
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)
 
@@ -312,3 +318,42 @@ class AuditLog(Base):
     details: Mapped[dict | None] = mapped_column(JSON)
     ip: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow, index=True)
+
+
+class TaskStatus:
+    TODO = "todo"
+    DOING = "doing"
+    DONE = "done"
+    BLOCKED = "blocked"
+    ALL = (TODO, DOING, DONE, BLOCKED)
+
+
+class EventTask(Base):
+    """Event readiness checklist: every item has an owner, a due date and a status."""
+
+    __tablename__ = "event_tasks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    category: Mapped[str | None] = mapped_column(String(60))
+    owner: Mapped[str | None] = mapped_column(String(120))
+    due_date: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(16), default=TaskStatus.TODO, server_default=TaskStatus.TODO)
+    notes: Mapped[str | None] = mapped_column(Text)
+    sort: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)
+
+
+class Announcement(Base):
+    """Short notices from HR shown on every participant's personal page."""
+
+    __tablename__ = "announcements"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str | None] = mapped_column(Text)
+    published: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id"))
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
