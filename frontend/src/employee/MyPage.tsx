@@ -138,15 +138,15 @@ export default function MyPage() {
   const ev = me.event
   const countdownTo = me.stage === 'waiting' && ev.assignment_release_at ? ev.assignment_release_at : exchangeStart(ev)
   return (
-    <Shell wide countdownTo={countdownTo} countdownLabel={me.stage === 'waiting' && ev.assignment_release_at ? 'to the draw' : 'to the gift exchange'}
+    <Shell wide compact countdownTo={countdownTo} countdownLabel={me.stage === 'waiting' && ev.assignment_release_at ? 'to the draw' : 'to the gift exchange'}
       title={<>Hello {me.employee.first_name}</>}
       kicker={{ not_registered: 'Not registered', confirm_email: 'Almost in: confirm your email', waiting: 'You are in the draw', not_in_draw: 'Not in this year\'s draw', revealed: 'Your Golden Gift is open', completed: 'Thank you for taking part' }[me.stage]}
       lead="This is your own Secret Santa page. Only you can see it.">
       <div className="space-y-6">
-        <Panel>
-          <h3 className="text-lg font-semibold text-ink">Your journey</h3>
-          <div className="mt-7"><Timeline event={ev} current={STAGE_STEP[me.stage]} /></div>
-        </Panel>
+        {/* The card that matters right now comes first (Golden Gift, waiting room, event day); context follows. */}
+        {me.event_day === 'today' && (me.stage === 'revealed' || me.stage === 'completed') && <EventDay me={me} />}
+        {me.santa_revealed && <SantaReveal me={me} />}
+        <StageView me={me} reload={load} setMe={setMe} />
         {me.announcements.length > 0 && (
           <Panel>
             <div className="flex items-center gap-3"><RuleIcon d="M3 11l18-8v18L3 13zM7 12v7" /><h3 className="text-lg font-semibold text-ink">From the HR team</h3></div>
@@ -159,9 +159,10 @@ export default function MyPage() {
             </ul>
           </Panel>
         )}
-        {me.event_day === 'today' && (me.stage === 'revealed' || me.stage === 'completed') && <EventDay me={me} />}
-        {me.santa_revealed && <SantaReveal me={me} />}
-        <StageView me={me} reload={load} setMe={setMe} />
+        <Panel>
+          <h3 className="text-lg font-semibold text-ink">Your journey</h3>
+          <div className="mt-7"><Timeline event={ev} current={STAGE_STEP[me.stage]} /></div>
+        </Panel>
         <Details me={me} />
         <div className="flex justify-center">
           <button className="rounded-full px-4 py-2 text-sm font-semibold text-muted transition hover:bg-paper hover:text-ink" onClick={async () => { await api('/portal/logout', { method: 'POST' }); setCsrf(null); setMe(null) }}>Sign out on this device</button>
@@ -467,7 +468,7 @@ function Details({ me }: { me: Me }) {
         <div>
           <h3 className={h3}>The details</h3>
           <dl className="mt-4 divide-y divide-paper-200 text-[15px]">
-            {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-3"><dt className="text-muted">{k}</dt><dd className="text-right font-semibold text-ink">{v}</dd></div>)}
+            {rows.map(([k, v]) => <div key={k} className="flex flex-col gap-0.5 py-3 sm:flex-row sm:justify-between sm:gap-4"><dt className="text-muted">{k}</dt><dd className="font-semibold text-ink sm:text-right">{v}</dd></div>)}
           </dl>
           {e.instructions && <p className="mt-4 whitespace-pre-line rounded-2xl bg-paper p-4 text-[15px] text-ink">{e.instructions}</p>}
           {e.event_date && <div className="mt-5"><CalendarLink /></div>}

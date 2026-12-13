@@ -4,7 +4,7 @@ import { api, exchangeAt, fmtDate, fmtDateTime } from '../api'
 import { Alert, Button, Field, inputCls } from '../components/ui'
 import { Bee, Countdown, Logo, Snow, SuccessCheck, celebrate } from '../components/festive'
 
-export function Shell({ children, lead, countdownTo, countdownLabel, wide, hero, kicker, title, actions }: {
+export function Shell({ children, lead, countdownTo, countdownLabel, wide, hero, kicker, title, actions, compact }: {
   children: ReactNode
   lead?: ReactNode
   countdownTo?: string | null
@@ -16,6 +16,8 @@ export function Shell({ children, lead, countdownTo, countdownLabel, wide, hero,
   kicker?: ReactNode
   title?: ReactNode
   actions?: ReactNode
+  /** Task pages (join, personal page): a shorter header on phones so the form or status card is on the first screen. */
+  compact?: boolean
 }) {
   const target = countdownTo ? new Date(countdownTo) : null
   const onMyPage = typeof window !== 'undefined' && window.location.pathname.startsWith('/santa')
@@ -30,20 +32,20 @@ export function Shell({ children, lead, countdownTo, countdownLabel, wide, hero,
               <a href="/santa" className="inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/10">My page</a>
             )}
           </div>
-          <div className={`grid items-center gap-10 pb-28 pt-4 sm:pt-8 ${hero ? 'lg:grid-cols-[1.05fr_.95fr] lg:pb-32' : ''}`}>
+          <div className={`grid items-center gap-10 ${compact ? 'pb-16 pt-1 sm:pb-28' : 'pb-28 pt-4'} sm:pt-8 ${hero ? 'lg:grid-cols-[1.05fr_.95fr] lg:pb-32' : ''}`}>
             <div>
               {kicker && (
                 <span className="rise inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-medium text-white ring-1 ring-white/15 backdrop-blur-sm">
                   <i className="live-dot h-2 w-2 rounded-full bg-[#5ee19a]" />{kicker}
                 </span>
               )}
-              <h1 className="rise rise-1 font-display mt-5 text-[44px] text-white sm:text-[60px] lg:text-[72px]">
+              <h1 className={`rise rise-1 font-display ${compact ? 'mt-3 text-[36px]' : 'mt-5 text-[44px]'} text-white sm:mt-5 sm:text-[60px] lg:text-[72px]`}>
                 {title ?? <>Secret Santa <em className="text-honey-300">2026</em></>}
               </h1>
-              {lead && <p className="rise rise-2 mt-5 max-w-xl text-lg leading-relaxed text-white/80">{lead}</p>}
+              {lead && <p className={`rise rise-2 ${compact ? 'mt-3 text-base' : 'mt-5 text-lg'} max-w-xl sm:mt-5 sm:text-lg leading-relaxed text-white/80`}>{lead}</p>}
               {actions && <div className="rise rise-3 mt-8 flex flex-wrap gap-3">{actions}</div>}
               {target && target.getTime() > Date.now() && (
-                <div className="rise rise-4 mt-9"><Countdown to={target} label={countdownLabel ?? 'to the gift exchange'} /></div>
+                <div className={`rise rise-4 mt-9 ${compact ? 'hidden sm:block' : ''}`}><Countdown to={target} label={countdownLabel ?? 'to the gift exchange'} /></div>
               )}
             </div>
             {hero && <div className="rise rise-2 mx-auto hidden w-full max-w-[540px] lg:block">{hero}</div>}
@@ -55,7 +57,7 @@ export function Shell({ children, lead, countdownTo, countdownLabel, wide, hero,
       </header>
       <main className={`relative mx-auto -mt-16 w-full flex-1 ${wide ? 'max-w-6xl' : 'max-w-3xl'} px-5 pb-16 sm:px-8`}>{children}</main>
       <footer className="border-t border-paper-200 bg-paper">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-8 text-sm text-muted sm:flex-row sm:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-8 text-center text-sm text-muted sm:flex-row sm:px-8 sm:text-left">
           <div className="flex items-center gap-2"><Bee size={26} hat={false} /><span>Organised by the HR team, APIS India Limited.</span></div>
           <span>Questions or changes? Please contact HR.</span>
         </div>

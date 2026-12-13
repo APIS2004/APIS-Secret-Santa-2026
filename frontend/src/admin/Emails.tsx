@@ -80,7 +80,7 @@ export default function Emails() {
         </div>
       )}
 
-      <div className="mb-6 grid gap-6 xl:grid-cols-2">
+      <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card title="Send now">
           <div className="space-y-3 text-sm">
             {[
@@ -99,7 +99,7 @@ export default function Emails() {
         </Card>
         <Card title="Scheduled campaigns">
           {can.write && (
-            <form onSubmit={schedule} className="mb-4 grid gap-3 md:grid-cols-3">
+            <form onSubmit={schedule} className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
               <select className={inputCls} value={sched.campaign} onChange={(e) => setSched({ ...sched, campaign: e.target.value })} aria-label="Campaign">
                 {Object.entries<string>(camps.data?.available ?? {}).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
               </select>

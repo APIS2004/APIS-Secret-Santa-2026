@@ -53,7 +53,7 @@ function DoNotPair() {
         </ul>
       ) : <p className="mb-4 text-sm text-muted">No rules yet.</p>}
       {editable && (
-        <form onSubmit={add} className="grid gap-3 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
+        <form onSubmit={add} className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
           <Field label="First person"><select className={inputCls} required value={a} onChange={(e) => setA(e.target.value)}><option value="">Choose...</option>{options}</select></Field>
           <Field label="Second person"><select className={inputCls} required value={b} onChange={(e) => setB(e.target.value)}><option value="">Choose...</option>{options}</select></Field>
           <Field label="Reason (optional)"><input className={inputCls} maxLength={200} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="e.g. Same family" /></Field>

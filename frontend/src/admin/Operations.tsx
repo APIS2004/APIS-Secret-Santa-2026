@@ -82,7 +82,7 @@ export function Readiness() {
           </div>
           {can.write && (
             <Card title="Add a task" className="mt-6">
-              <form onSubmit={add} className="grid gap-3 md:grid-cols-[2fr_1fr_1fr_1fr_auto] md:items-end">
+              <form onSubmit={add} className="grid grid-cols-1 gap-3 md:grid-cols-[2fr_1fr_1fr_1fr_auto] md:items-end">
                 <Field label="Task"><input className={inputCls} required minLength={2} value={adding.title} onChange={(e) => setAdding({ ...adding, title: e.target.value })} /></Field>
                 <Field label="Group"><input className={inputCls} list="task-groups" value={adding.category} onChange={(e) => setAdding({ ...adding, category: e.target.value })} /></Field>
                 <Field label="Owner"><input className={inputCls} value={adding.owner} onChange={(e) => setAdding({ ...adding, owner: e.target.value })} /></Field>

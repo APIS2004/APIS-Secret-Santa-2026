@@ -94,7 +94,8 @@ export default function Dashboard() {
             </li>
           ))}
         </ol>
-        {step && (
+        {/* The control centre already shows the HR step unless an automatic step is coming up; never say it twice. */}
+        {step && ev.automation_enabled && ev.automation_plan.some((p) => p.state === 'scheduled') && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-navy-50 px-4 py-3 text-[15px]">
             <span><strong className="text-ink">Next:</strong> <span className="text-ink/80">{step.next}</span></span>
             <Link to={step.to} className="group inline-flex min-h-9 items-center gap-1.5 rounded-full bg-navy-900 px-4 text-sm font-semibold text-white transition hover:bg-navy-800">Go <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">&rarr;</span></Link>
@@ -102,7 +103,7 @@ export default function Dashboard() {
         )}
       </Card>
 
-      <div className="mb-6 grid gap-6 lg:grid-cols-[1fr_380px]">
+      <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_380px]">
         <NextUp ev={ev} manualNext={step} />
         <RecentSignups eventId={ev.id} />
       </div>
@@ -117,7 +118,7 @@ export default function Dashboard() {
         <Stat label="Email failures" value={data.emails.failed} tone={data.emails.failed ? 'red' : 'navy'} hint={`${data.emails.pending} queued`} />
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card title="Department participation">
           {data.departments.length === 0 ? <Empty>No eligible employees.</Empty> : (
             <div className="space-y-4">
@@ -175,7 +176,7 @@ function Setup({ items }: { items: { label: string; hint?: string; done: boolean
         <h2 className="text-lg font-semibold text-ink">Get Secret Santa running</h2>
         <span className="rounded-full bg-paper px-3 py-1 text-sm font-semibold text-ink">{items.filter((i) => i.done).length} of {items.length} done</span>
       </div>
-      <ol className="grid gap-3 md:grid-cols-4">
+      <ol className="grid grid-cols-1 gap-3 md:grid-cols-4">
         {items.map((it, i) => (
           <motion.li key={it.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * .07 }}
             className={`rounded-xl p-4 ring-1 transition ${i === next ? 'bg-holly-50/60 ring-holly-600/30' : it.done ? 'bg-pine-50/60 ring-pine-600/15' : 'bg-white ring-paper-200'}`}>

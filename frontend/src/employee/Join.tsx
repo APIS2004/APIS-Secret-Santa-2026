@@ -77,7 +77,9 @@ export default function Join() {
   const [done, setDone] = useState<{ status: string; message: string } | null>(null)
   const [linkMsg, setLinkMsg] = useState<string | null>(null)
 
-  const go = (n: number) => { setError(null); setDir(n >= step ? 1 : -1); setStep(n); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  // Bring the form card (not the page top) into view, so on a phone the next step is on screen.
+  const toCard = () => requestAnimationFrame(() => document.getElementById('join-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  const go = (n: number) => { setError(null); setDir(n >= step ? 1 : -1); setStep(n); toCard() }
 
   async function find(e: FormEvent) {
     e.preventDefault()
@@ -112,7 +114,7 @@ export default function Join() {
       })
       setDone(r)
       if (r.status === 'registered') celebrate({ big: true })
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      toCard()
     } catch (err) { setError(err instanceof Error ? err.message : String(err)) } finally { setBusy(false) }
   }
 
@@ -132,7 +134,8 @@ export default function Join() {
 
   if (done)
     return (
-      <Shell countdownTo={exchangeStart(event)}>
+      <Shell compact countdownTo={exchangeStart(event)}>
+        <div id="join-card" className="scroll-mt-4" />
         <Panel className="text-center">
           <SuccessCheck />
           <h2 className="font-display mt-5 text-4xl text-ink sm:text-5xl">{done.status === 'registered' ? `Nearly there${firstName ? `, ${firstName}` : ''}!` : 'You are already registered'}</h2>
@@ -152,7 +155,8 @@ export default function Join() {
     )
 
   return (
-    <Shell countdownTo={exchangeStart(event)} title={<>Join Secret Santa</>} lead="Two minutes, four short steps. Buzzy will guide you.">
+    <Shell compact countdownTo={exchangeStart(event)} title={<>Join Secret Santa</>} lead="Two minutes, four short steps. Buzzy will guide you.">
+      <div id="join-card" className="scroll-mt-4" />
       <Panel>
         <Progress step={step} />
 
