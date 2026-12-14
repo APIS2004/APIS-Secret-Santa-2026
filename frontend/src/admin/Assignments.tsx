@@ -4,6 +4,7 @@ import { Alert, Button, Card, Empty, Field, inputCls, PageHeader, Spinner, Stat,
 import { useFlash, useLoad } from '../hooks'
 import type { AssignmentValidation } from '../types'
 import { useAdmin } from './AdminContext'
+import { milestone } from './Milestone'
 
 interface PreviewRow { santa_id: number; santa_code: string; santa_name: string; santa_department: string | null; recipient_code: string; recipient_name: string; recipient_department: string | null }
 
@@ -145,7 +146,7 @@ export default function Assignments() {
             {can.write && s === 'ASSIGNMENTS_GENERATED' && (
               <Button variant="danger" disabled={!event.assignments_approved_at} onClick={() => ask('Release assignments',
                 <><strong>{v?.count}</strong> assignment emails will be queued and sent. This cannot be undone and the mapping can no longer be regenerated.</>,
-                async () => { const r = await api<{ queued: number }>(`/events/${event.id}/assignments/release`, { method: 'POST' }); await after(`Released. ${r.queued} emails queued.`) },
+                async () => { const r = await api<{ queued: number }>(`/events/${event.id}/assignments/release`, { method: 'POST' }); await after(`Released. ${r.queued} emails queued.`); milestone({ stamp: 'Draw released', text: `${r.queued} Golden Gift emails are on their way. The mapping is now locked.` }) },
                 'Release now', 'danger')}>Release</Button>
             )}
           </li>

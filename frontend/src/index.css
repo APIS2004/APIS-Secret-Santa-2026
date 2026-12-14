@@ -39,6 +39,11 @@
   --font-sans: "Inter Variable", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
   --font-display: "DM Serif Display", Georgia, "Times New Roman", serif;
   --ease-out-soft: cubic-bezier(.2, .8, .2, 1);
+  /* One set of timings (mirrored in components/motion.ts). */
+  --dur-fast: .2s;
+  --dur-base: .35s;
+  --dur-slow: .6s;
+  --dur-reveal: 1.2s;
 }
 
 html, body, #root { height: 100%; }
@@ -146,7 +151,49 @@ body { @apply bg-white text-ink antialiased; font-feature-settings: "cv11", "ss0
 /* Pause decoration when the tab is not visible (saves battery and CPU). */
 .tab-hidden *, .tab-hidden *::before, .tab-hidden *::after { animation-play-state: paused !important; }
 
+/* Page changes cross-fade (browsers without View Transitions change page as before). The gift box keeps its own name, so it glides between screens. */
+::view-transition-old(root) { animation: vt-out var(--dur-base) var(--ease-out-soft) both; }
+::view-transition-new(root) { animation: vt-in var(--dur-slow) var(--ease-out-soft) both; }
+::view-transition-group(golden-gift) { animation-duration: var(--dur-slow); animation-timing-function: var(--ease-out-soft); }
+@keyframes vt-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* The draw arriving live: Buzzy carries in a sealed envelope that opens into the Golden Gift. */
+@keyframes env-fly { 0% { transform: translate(60vw, -30px) rotate(14deg) scale(.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes env-flap { to { transform: rotateX(180deg); } }
+@keyframes env-out { to { transform: translateY(40px) scale(.7); opacity: 0; } }
+.env-fly { animation: env-fly 1.4s var(--ease-out-soft) both; }
+.env-flap { transform-origin: 50% 0; transform-box: fill-box; animation: env-flap .6s var(--ease-out-soft) 1.5s forwards; }
+.env-out { animation: env-out .5s var(--ease-in, ease-in) 2.2s forwards; }
+
+/* Wrapping the gift in three stages. */
+@keyframes wrap-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes ribbon-tie { 0% { transform: scale(0) rotate(-40deg); } 70% { transform: scale(1.15) rotate(6deg); } 100% { transform: none; } }
+@keyframes desk-slide { from { transform: translateX(-40px); opacity: 0; } }
+.wrap-in { animation: wrap-in .7s var(--ease-out-soft) both; }
+.ribbon-tie { transform-origin: 50% 50%; transform-box: fill-box; animation: ribbon-tie .6s var(--ease-out-soft) .2s both; }
+.desk-slide { animation: desk-slide .6s var(--ease-out-soft) both; }
+
+/* HR milestone stamp. */
+@keyframes stamp { 0% { transform: scale(2.4) rotate(-14deg); opacity: 0; } 60% { transform: scale(.94) rotate(-8deg); opacity: 1; } 100% { transform: scale(1) rotate(-8deg); opacity: 1; } }
+.stamp { animation: stamp .55s var(--ease-out-soft) both; }
+@keyframes coach-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(245, 184, 0, .55); } 50% { box-shadow: 0 0 0 10px rgba(245, 184, 0, 0); } }
+.coach-target { position: relative; z-index: 71; border-radius: 16px; animation: coach-pulse 1.8s ease-in-out infinite; }
+
+/* Buzzy's small dance on the exchange day. */
+@keyframes dance { 0%, 100% { transform: rotate(-6deg) translateY(0); } 25% { transform: rotate(6deg) translateY(-6px); } 50% { transform: rotate(-4deg) translateY(0); } 75% { transform: rotate(5deg) translateY(-4px); } }
+.buzzy-dance { animation: dance 1.6s ease-in-out infinite; transform-origin: 50% 90%; }
+
+@keyframes rm-fade { from { opacity: 0; } }
+@keyframes rm-glow { 50% { filter: drop-shadow(0 0 26px rgba(255, 212, 90, .95)); } }
+
+/* Reduced motion: movement is replaced by soft fades and a glow, rather than removed, so the moments still feel special. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  *:not(.rise, .pop, .msg-in, .name-in, .card-up, .rm-glow, .stamp), *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
   .bee-flight { display: none; }
+  .rise, .pop, .msg-in, .card-up, .stamp { animation: rm-fade var(--dur-slow) ease both !important; }
+  .name-in { animation: rm-fade var(--dur-reveal) ease .2s both !important; }
+  .rm-glow { animation: rm-glow 2.4s ease-in-out infinite !important; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: rm-fade var(--dur-base) ease both; }
+  ::view-transition-old(root) { animation-direction: reverse; }
 }

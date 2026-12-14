@@ -7,6 +7,8 @@ interface Msg { id: number; mine: boolean; body: string; hidden: boolean; report
 interface Thread { role: 'santa' | 'recipient'; messages: Msg[] }
 interface Chat { state: 'off' | 'open' | 'closed'; threads: Thread[] }
 type Role = Thread['role']
+/** A message shown the moment Send is tapped, before the server has it. */
+interface Pending { key: number; role: Role; body: string; failed: string | null }
 
 const LABEL = {
   santa: { tab: 'I give to', title: 'Chat with the colleague you give to', them: 'Your colleague', hint: 'They cannot see your name. Ask about sizes, colours or favourites without giving yourself away.' },
@@ -21,7 +23,7 @@ export function SantaChat() {
   const [chat, setChat] = useState<Chat | null>(null)
   const [picked, setTab] = useState<Role | null>(null)
   const [text, setText] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState<Pending[]>([])
   const [error, setError] = useState<string | null>(null)
   const [confirmId, setConfirmId] = useState<number | null>(null)
   const log = useRef<HTMLDivElement>(null)
@@ -38,7 +40,8 @@ export function SantaChat() {
   const auto = chat?.threads.slice().sort((a, b) => lastFromThem(b).localeCompare(lastFromThem(a)))[0]?.role
   const tab: Role = (picked && chat?.threads.some((t) => t.role === picked) ? picked : auto) ?? 'santa'
   const thread = chat?.threads.find((t) => t.role === tab)
-  const count = thread?.messages.length ?? 0
+  const mine = pending.filter((p) => p.role === tab)
+  const count = (thread?.messages.length ?? 0) + mine.length
 
   // Keep the newest message in view by scrolling the message list only (never the whole page),
   // and remember what has been seen so the other tab can show a "new" dot.
@@ -54,12 +57,25 @@ export function SantaChat() {
   const label = LABEL[tab]
   const unread = (t: Thread) => t.role !== tab && lastFromThem(t) > (localStorage.getItem(seenKey(t.role)) ?? '')
 
-  async function send(e: FormEvent) {
+  async function deliver(p: Pending) {
+    setPending((all) => all.map((x) => (x.key === p.key ? { ...x, failed: null } : x)))
+    try {
+      const next = await api<Chat>('/portal/chat', { body: { role: p.role, body: p.body } })
+      setPending((all) => all.filter((x) => x.key !== p.key))
+      setChat(next)
+    } catch (err) {
+      const why = err instanceof Error ? err.message : String(err)
+      setPending((all) => all.map((x) => (x.key === p.key ? { ...x, failed: why } : x)))
+    }
+  }
+  function send(e: FormEvent) {
     e.preventDefault()
     if (!text.trim()) return
-    setBusy(true); setError(null)
-    try { setChat(await api<Chat>('/portal/chat', { body: { role: tab, body: text } })); setText('') }
-    catch (err) { setError(err instanceof Error ? err.message : String(err)) } finally { setBusy(false) }
+    setError(null)
+    const p: Pending = { key: Date.now(), role: tab, body: text.trim(), failed: null }
+    setPending((all) => [...all, p])
+    setText('')
+    void deliver(p)
   }
   async function report(id: number) {
     setConfirmId(null)
@@ -101,6 +117,18 @@ export function SantaChat() {
             </div>
           </div>
         ))}
+        {mine.map((p) => (
+          <div key={p.key} className="msg-in flex justify-end">
+            <div className={`max-w-[85%] rounded-2xl rounded-br-md px-3.5 py-2 text-[15px] ${p.failed ? 'bg-white text-ink ring-1 ring-holly-600/40' : 'bg-navy-900 text-white opacity-70'}`}>
+              <p className="whitespace-pre-line break-words">{p.body}</p>
+              <p className={`mt-1 text-[11px] ${p.failed ? 'text-holly-700' : 'text-white/70'}`}>
+                {p.failed ? (
+                  <>Not sent: {p.failed} <button className="font-semibold underline" onClick={() => deliver(p)}>Tap to retry</button> · <button className="underline" onClick={() => setPending((all) => all.filter((x) => x.key !== p.key))}>Remove</button></>
+                ) : 'Sending...'}
+              </p>
+            </div>
+          </div>
+        ))}
       </div>
       {chat.state === 'open' ? (
         <form className="mt-3" onSubmit={send}>
@@ -108,7 +136,7 @@ export function SantaChat() {
             <label className="sr-only" htmlFor="chat-text">Message</label>
             <input id="chat-text" className={inputCls} maxLength={MAX} value={text} onChange={(e) => { setText(e.target.value); setError(null) }}
               placeholder="Write a friendly note" autoComplete="off" enterKeyHint="send" />
-            <Button type="submit" busy={busy} disabled={!text.trim()}>Send</Button>
+            <Button type="submit" disabled={!text.trim()}>Send</Button>
           </div>
           {text.length > MAX - 100 && <p className={`mt-1 text-right text-xs ${text.length >= MAX ? 'text-holly-700' : 'text-muted'}`}>{MAX - text.length} characters left</p>}
         </form>

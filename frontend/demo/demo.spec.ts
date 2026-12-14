@@ -216,7 +216,11 @@ test('APIS Secret Santa 2026: end-to-end demo', async ({ browser }) => {
   // ------------------------------------------------------------ 1. HR signs in
   await say(page, 'HR portal', 'HR signs in with their work email. Five wrong attempts lock the account for 15 minutes.', 2400)
   await adminLogin(page, DEMO_ADMIN)
-  await say(page, 'First sign-in', 'A short checklist shows exactly what is needed to get Secret Santa running.', 3600)
+  await say(page, 'First sign-in', 'A short checklist shows exactly what is needed, and Buzzy gives a three-step tour of the portal.', 3400)
+  for (const b of ['Next', 'Next', 'Got it']) {
+    await pause(page, 1900)
+    await click(page, page.getByRole('dialog').getByRole('button', { name: b, exact: true }), 500)
+  }
 
   // ------------------------------------------------------------ 2. Event settings
   await go(page, '/admin/event')
@@ -278,6 +282,9 @@ test('APIS Secret Santa 2026: end-to-end demo', async ({ browser }) => {
   await click(page, page.getByRole('button', { name: 'Tea or coffee' }), 300)
   await type(page.getByLabel('Hobbies and interests'), 'Reading thrillers, morning walks')
   await type(page.getByLabel('Please avoid'), 'No scented candles please')
+  await type(page.getByLabel('Gift idea link 1'), 'amazon.in/s?k=ruskin+bond+collection')
+  await page.getByText('Link to amazon.in').scrollIntoViewIfNeeded()
+  await say(page, 'Gift idea links', 'Up to three shop links. The site checks each one as she types; nothing is fetched from the shop.', 3000)
   await page.getByLabel('Photo of a gift idea').setInputFiles({ name: 'gift-idea.png', mimeType: 'image/png', buffer: await giftPicture(page) })
   await expect(page.getByText('Looks good.')).toBeVisible()
   await page.getByText('Looks good.').scrollIntoViewIfNeeded()
@@ -340,7 +347,7 @@ test('APIS Secret Santa 2026: end-to-end demo', async ({ browser }) => {
   await go(page, '/admin/event')
   await click(page, page.getByRole('button', { name: 'Close registration', exact: true }), 900)
   await confirmDialog(page, 'Close registration')
-  await say(page, 'Registration closed', 'On the closing date this happens by itself; here HR does it by hand.', 2800)
+  await say(page, 'Registration closed', 'Big steps get a stamp, and a toast with Undo in case it was a slip. On the closing date this happens by itself.', 3600)
   await go(page, '/admin/participants', 1600)
   await say(page, 'Participant approval', 'HR checks the final list before the draw: who is in, who is not, and why.', 3400)
   await click(page, page.getByRole('button', { name: 'Approve participants' }), 900)
@@ -387,11 +394,17 @@ test('APIS Secret Santa 2026: end-to-end demo', async ({ browser }) => {
   await confirmDialog(page, 'Release now')
   await expect(page.getByText(/Released\. 20 emails queued\./)).toBeVisible()
   await say(page, 'Released', 'Each of the 20 colleagues gets one private email naming the person they are buying for.', 4000)
+  await go(page, '/admin/chat', 1400)
+  await click(page, page.getByRole('button', { name: 'Turn chat on', exact: true }), 1200)
+  await say(page, 'Anonymous Santa chat', 'HR can switch on a chat between each Santa and their colleague. Names stay hidden, and HR can remove reported messages.', 3600)
 
   // ------------------------------------------------------------ 8. The Golden Gift
   const starMatch = await mail('assignment_', STAR.email)
   await showEmail(page, starMatch, 'The match email', 'Personal, with the colleague\'s hints and photo, and a button to open the Golden Gift.')
-  await go(page, `/santa/open?token=${tokenIn(starMatch)}`, 2600)
+  await go(page, `/santa/open?token=${tokenIn(starMatch)}`, 300)
+  await expect(page.getByRole('heading', { name: 'Special delivery!' })).toBeVisible()
+  await page.getByRole('heading', { name: 'Special delivery!' }).scrollIntoViewIfNeeded()
+  await say(page, 'Special delivery', 'Buzzy flies in with a sealed envelope, which turns into the Golden Gift.', 2400)
   await expect(page.getByRole('heading', { name: 'Your Golden Gift' })).toBeVisible()
   await page.getByRole('heading', { name: 'Your Golden Gift' }).scrollIntoViewIfNeeded()
   await say(page, 'The Golden Gift', `${STAR.name.split(' ')[0]} opens her page. Her match is wrapped until she taps it.`, 3400)
@@ -402,7 +415,13 @@ test('APIS Secret Santa 2026: end-to-end demo', async ({ browser }) => {
   await page.getByText('You are the Secret Santa for').scrollIntoViewIfNeeded()
   await say(page, `She is buying for ${recipient}`, 'With their hints, the things to avoid, and the budget. Only she can see this.', 4600)
   await click(page, page.getByRole('button', { name: 'My gift is ready' }), 2000)
-  await say(page, 'Gift ready', 'One tap tells HR her gift is bought and wrapped.', 2800)
+  await say(page, 'Gift ready', 'One tap tells HR her gift is bought, and the little box wraps itself with a ribbon.', 3200)
+  const chatBox = page.getByLabel('Message', { exact: true })
+  await chatBox.scrollIntoViewIfNeeded()
+  await say(page, 'Ask without giving yourself away', 'She asks her colleague a question. The message shows the moment she taps Send.', 2400)
+  await type(chatBox, 'Hi! Paperback or hardcover for your books?')
+  await click(page, page.getByRole('button', { name: 'Send', exact: true }), 1800)
+  await say(page, 'Sent', 'Her colleague sees it as from "Your Secret Santa". Nobody sees her name.', 3000)
 
   // ------------------------------------------------------------ 9. Gift desk and a late withdrawal
   await go(page, '/admin/gifts', 1800)
@@ -428,7 +447,9 @@ test('APIS Secret Santa 2026: end-to-end demo', async ({ browser }) => {
   await go(page, '/santa', 2600)
   await expect(page.getByRole('heading', { name: /Today is the day/ })).toBeVisible()
   await page.getByRole('heading', { name: /Today is the day/ }).scrollIntoViewIfNeeded()
-  await say(page, 'Today is the day', 'Her page turns into the event-day page: when, where, and a checklist so nobody is left without a gift.', 4600)
+  await say(page, 'Today is the day', 'Her page turns into the event-day page: when, where, and a checklist so nobody is left without a gift. The snow is at its heaviest.', 4600)
+  await page.getByText(/gifts are in/).scrollIntoViewIfNeeded()
+  await say(page, 'The gift desk', 'Everyone sees how many gifts have reached the desk. Counts only, never names, and a nudge for late Santas.', 3800)
 
   await go(page, '/admin/gifts', 1400)
   await click(page, page.getByRole('button', { name: 'Reveal Secret Santas' }), 900)
@@ -445,6 +466,7 @@ test('APIS Secret Santa 2026: end-to-end demo', async ({ browser }) => {
   await go(page, '/admin/event', 1200)
   await click(page, page.getByRole('button', { name: 'Mark event completed', exact: true }), 900)
   await confirmDialog(page, 'Mark event completed')
+  await pause(page, 1600)
   await go(page, '/santa', 2200)
   const fb = page.getByRole('heading', { name: 'How was it?' })
   if (await fb.count()) {

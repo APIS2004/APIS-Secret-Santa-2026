@@ -5,6 +5,7 @@ import { useFlash } from '../hooks'
 import type { EventT } from '../types'
 import { useAdmin } from './AdminContext'
 import { Automation, ShareLink } from './Automation'
+import { milestone } from './Milestone'
 
 const LOCKED_AFTER = ['PARTICIPANTS_APPROVED', 'ASSIGNMENTS_GENERATED', 'ASSIGNMENTS_RELEASED', 'EVENT_COMPLETED', 'ARCHIVED']
 
@@ -112,6 +113,11 @@ export default function EventSettings() {
                 await api(`/events/${event.id}/actions/${a}`, { method: 'POST' })
                 await refreshEvents()
                 flash.ok(`${ACTION_INFO[a].label}: done.`)
+                if (a === 'close_registration') milestone({
+                  stamp: 'Registration closed', text: 'Nobody else can join. Next: approve the participants.',
+                  undo: { label: 'Undo', run: async () => { await api(`/events/${event.id}/actions/open_registration`, { method: 'POST' }); await refreshEvents() } },
+                })
+                if (a === 'complete') milestone({ stamp: 'Event complete', text: 'Thank you, HR team. Feedback stays open for everyone.' })
               }, ACTION_INFO[a].label, ACTION_INFO[a].variant)}>
                 {ACTION_INFO[a].label}
               </Button>

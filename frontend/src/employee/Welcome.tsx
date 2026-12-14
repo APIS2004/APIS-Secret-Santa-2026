@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { VLink, GIFT_VT } from '../components/transitions'
 import { api, exchangeAt, fmtDate, fmtDateTime } from '../api'
 import { motion } from 'motion/react'
+import { EASE } from '../components/motion'
 import { Buzzy, BuzzySays } from '../components/buzzy'
 import { ChristmasScene } from '../components/festive'
 import { BuzzyStory } from '../components/story'
@@ -63,14 +64,14 @@ export function Timeline({ event, current }: { event: TimelineEvent; current?: n
   return (
     <ol className="relative grid gap-6 sm:grid-cols-4 sm:gap-4">
       <span className="absolute left-[10%] right-[10%] top-7 hidden h-[3px] rounded-full bg-paper-200 sm:block" aria-hidden="true">
-        <motion.span className="block h-full origin-left rounded-full bg-navy-600" initial={{ scaleX: 0 }} whileInView={{ scaleX: fill }} viewport={{ once: true }} transition={{ duration: 1.2, ease: [.2, .8, .2, 1], delay: .2 }} />
+        <motion.span className="block h-full origin-left rounded-full bg-navy-600" initial={{ scaleX: 0 }} whileInView={{ scaleX: fill }} viewport={{ once: true }} transition={{ duration: 1.2, ease: EASE, delay: .2 }} />
       </span>
       {steps.map((s, i) => {
         const done = current !== undefined && i < current
         const now = current === i
         return (
           <motion.li key={s.t} className="relative flex gap-4 sm:block sm:text-center"
-            initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: .5, delay: i * .1, ease: [.2, .8, .2, 1] }}>
+            initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: .5, delay: i * .1, ease: EASE }}>
             <span className={`relative z-10 grid h-14 w-14 shrink-0 place-items-center rounded-full ring-[6px] ring-white transition sm:mx-auto ${done ? 'bg-navy-600 text-white' : now ? 'bg-holly-600 text-white shadow-[0_0_0_10px_rgba(200,16,46,.12)]' : 'bg-paper text-navy-700'}`} aria-hidden="true">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={done ? STEP_ICONS[0] : STEP_ICONS[i]} /></svg>
             </span>
@@ -101,7 +102,7 @@ export function RuleIcon({ d }: { d: string }) {
   )
 }
 
-const reveal = { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: '-60px' }, transition: { duration: .6, ease: [.2, .8, .2, 1] as const } }
+const reveal = { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: '-60px' }, transition: { duration: .6, ease: EASE } }
 
 export default function Welcome() {
   const event = usePublicEvent()
@@ -109,13 +110,13 @@ export default function Welcome() {
   const facts = event ? [['Gift exchange', fmtDate(event.event_date)], ['Budget', event.gift_budget], ['Venue', event.venue]].filter(([, v]) => v && v !== '-') : []
 
   return (
-    <Shell wide hero={<ChristmasScene />} countdownTo={exchangeStart(event)}
+    <Shell wide hero={<div style={GIFT_VT}><ChristmasScene /></div>} countdownTo={exchangeStart(event)}
       kicker={event ? (open ? (event.registration_end ? `Registration is open until ${fmtDate(event.registration_end)}` : 'Registration is open') : 'Registration is closed') : undefined}
       lead="Draw a colleague's name, find them something thoughtful, and swap gifts at the Head Office Christmas exchange. It takes two minutes to join."
       actions={event && (
         <>
-          {open && <Link to="/register" className={ctaCls}>Join Secret Santa <Arrow /></Link>}
-          <Link to="/santa" className={ghostCls}>Open my page</Link>
+          {open && <VLink to="/register" className={ctaCls}>Join Secret Santa <Arrow /></VLink>}
+          <VLink to="/santa" className={ghostCls}>Open my page</VLink>
         </>
       )}>
       <div className="space-y-8">
@@ -146,8 +147,8 @@ export default function Welcome() {
                     </dl>
                   )}
                   <div className="mt-7 flex flex-wrap gap-3">
-                    {open && <Link to="/register" className={ctaCls}>Join Secret Santa <Arrow /></Link>}
-                    <Link to="/santa" className={softCls}>Open my page</Link>
+                    {open && <VLink to="/register" className={ctaCls}>Join Secret Santa <Arrow /></VLink>}
+                    <VLink to="/santa" className={softCls}>Open my page</VLink>
                   </div>
                 </>
               )}

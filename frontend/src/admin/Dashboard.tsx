@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { motion } from 'motion/react'
+import { EASE } from '../components/motion'
 import { api, fmtDate, fmtDateTime, istToday } from '../api'
 import { Alert, Badge, Card, Empty, PageHeader, Spinner, Stat } from '../components/ui'
 import { useLoad, usePoll } from '../hooks'
@@ -76,13 +77,13 @@ export default function Dashboard() {
       )}
       {ev.automation_error && <div className="mb-6"><Alert tone="error">Automation stopped: {ev.automation_error} <Link to="/admin/event" className="font-semibold underline">Fix and re-arm</Link></Alert></div>}
 
-      <Card className="mb-6">
+      <div data-tour="next"><Card className="mb-6">
         <div className="mb-4 flex items-baseline justify-between gap-3">
           <h2 className="text-base font-semibold text-ink">Event progress</h2>
           <span className="text-sm text-muted">Stage {idx + 1} of {STEPS.length}</span>
         </div>
         <div className="relative h-2 overflow-hidden rounded-full bg-paper-200">
-          <motion.div className="absolute inset-y-0 left-0 rounded-full bg-navy-600" initial={{ width: 0 }} animate={{ width: `${((idx + 1) / STEPS.length) * 100}%` }} transition={{ duration: 1, ease: [.2, .8, .2, 1] }} />
+          <motion.div className="absolute inset-y-0 left-0 rounded-full bg-navy-600" initial={{ width: 0 }} animate={{ width: `${((idx + 1) / STEPS.length) * 100}%` }} transition={{ duration: 1, ease: EASE }} />
         </div>
         <ol className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-5">
           {STEPS.map((s, i) => (
@@ -101,7 +102,7 @@ export default function Dashboard() {
             <Link to={step.to} className="group inline-flex min-h-9 items-center gap-1.5 rounded-full bg-navy-900 px-4 text-sm font-semibold text-white transition hover:bg-navy-800">Go <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">&rarr;</span></Link>
           </div>
         )}
-      </Card>
+      </Card></div>
 
       <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_380px]">
         <NextUp ev={ev} manualNext={step} />
@@ -126,7 +127,7 @@ export default function Dashboard() {
                 <div key={d.department}>
                   <div className="mb-1.5 flex justify-between text-sm"><span className="font-medium text-ink">{d.department}</span><span className="tabular-nums text-muted">{d.registered} of {d.eligible}</span></div>
                   <div className="h-2.5 rounded-full bg-paper-200" style={{ width: `${(d.eligible / maxDept) * 100}%` }}>
-                    <motion.div className="h-2.5 rounded-full bg-navy-600" initial={{ width: 0 }} animate={{ width: `${d.eligible ? (d.registered / d.eligible) * 100 : 0}%` }} transition={{ duration: .9, delay: .1 + i * .05, ease: [.2, .8, .2, 1] }} />
+                    <motion.div className="h-2.5 rounded-full bg-navy-600" initial={{ width: 0 }} animate={{ width: `${d.eligible ? (d.registered / d.eligible) * 100 : 0}%` }} transition={{ duration: .9, delay: .1 + i * .05, ease: EASE }} />
                   </div>
                 </div>
               ))}
@@ -155,7 +156,7 @@ export default function Dashboard() {
                   <div key={t.date} className="group flex h-full flex-1 flex-col items-center justify-end gap-1.5">
                     <span className="text-xs font-semibold tabular-nums text-ink opacity-70 transition group-hover:opacity-100">{t.count}</span>
                     <motion.div className={`w-full max-w-12 rounded-t-lg ${last ? 'bg-holly-600' : 'bg-navy-600 group-hover:bg-navy-700'}`}
-                      initial={{ height: 0 }} animate={{ height: `${(t.count / max) * 120}px` }} transition={{ duration: .8, delay: i * .04, ease: [.2, .8, .2, 1] }} />
+                      initial={{ height: 0 }} animate={{ height: `${(t.count / max) * 120}px` }} transition={{ duration: .8, delay: i * .04, ease: EASE }} />
                   </div>
                 )
               })}
@@ -227,7 +228,7 @@ function NextUp({ ev, manualNext }: { ev: NonNullable<D['event']>; manualNext?: 
           </>
         ) : null}
         <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-white/10">
-          <motion.div className="h-full rounded-full bg-honey-400" initial={{ width: 0 }} animate={{ width: `${(counted / Math.max(1, ev.automation_plan.length)) * 100}%` }} transition={{ duration: 1, ease: [.2, .8, .2, 1] }} />
+          <motion.div className="h-full rounded-full bg-honey-400" initial={{ width: 0 }} animate={{ width: `${(counted / Math.max(1, ev.automation_plan.length)) * 100}%` }} transition={{ duration: 1, ease: EASE }} />
         </div>
         <p className="mt-2 text-xs text-white/60">{counted} of {ev.automation_plan.length} scheduled steps behind us</p>
         <div className="mt-5 flex flex-wrap gap-2 text-sm">

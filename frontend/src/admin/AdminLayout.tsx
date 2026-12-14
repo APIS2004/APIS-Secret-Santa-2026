@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
+import { EASE } from '../components/motion'
 import { Badge, humanize, Spinner, statusTone } from '../components/ui'
 import { useAdmin } from './AdminContext'
 import { Logo } from '../components/festive'
+import { MilestoneHost } from './Milestone'
+import { Tour } from './Tour'
 
 /** Stroke icons (24px grid), drawn inline so the sidebar needs no icon font. */
 const I: Record<string, string> = {
@@ -52,6 +55,8 @@ const superNav = [
   { to: '/admin/audit', label: 'Audit Log', icon: 'list' },
 ]
 
+const TOUR_NAV: Record<string, string> = { '/admin/event': 'share', '/admin/insights': 'insights' }
+
 export default function AdminLayout() {
   const { user, loading, events, event, selectEvent, logout, can } = useAdmin()
   const [open, setOpen] = useState(false)
@@ -77,7 +82,7 @@ export default function AdminLayout() {
           <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-3" onClick={() => setOpen(false)}>
             {nav.map((n) => ('group' in n
               ? <div key={n.group} className="px-3 pb-1 pt-4 text-xs font-semibold text-slate-400">{n.group}</div>
-              : <NavLink key={n.to} to={n.to} end={n.end} className={link}><Icon name={n.icon} />{n.label}</NavLink>))}
+              : <NavLink key={n.to} to={n.to} end={n.end} className={link} data-tour={TOUR_NAV[n.to]}><Icon name={n.icon} />{n.label}</NavLink>))}
             {can.superAdmin && (
               <>
                 <div className="px-3 pb-1 pt-4 text-xs font-semibold text-slate-400">Administration</div>
@@ -118,10 +123,12 @@ export default function AdminLayout() {
           )}
         </header>
         <main className="w-full flex-1 bg-paper p-4 lg:p-8">
-          <motion.div key={location.pathname} className="mx-auto max-w-7xl" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .35, ease: [.2, .8, .2, 1] }}>
+          <motion.div key={location.pathname} className="mx-auto max-w-7xl" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .35, ease: EASE }}>
             <Outlet />
           </motion.div>
         </main>
+        <MilestoneHost />
+        {location.pathname === '/admin' && <Tour userKey={user.email} />}
       </div>
     </div>
   )

@@ -131,11 +131,16 @@ def test_thank_you_wall_and_insights(client):
     from app.api.v1.events import ist_today
     eid, emp, pages = _released_event(client)
     a, b = pages["HO0001"], pages["HO0002"]
-    # Closed before the exchange day.
+    # Closed before the exchange day; no gift-desk meter either.
     assert a.get("/api/v1/portal/me").json()["wall"] is False
+    assert a.get("/api/v1/portal/me").json()["gift_desk"] is None
     assert a.post("/api/v1/portal/wall", json={"body": "Thanks!"}).status_code == 409
     assert client.put(f"/api/v1/events/{eid}", json={"event_date": ist_today().isoformat()}).status_code == 200
     assert a.get("/api/v1/portal/me").json()["wall"] is True
+    # The gift-desk meter: counts only, on the exchange day.
+    assert a.get("/api/v1/portal/me").json()["gift_desk"] == {"in": 0, "total": 4}
+    assert client.post(f"/api/v1/events/{eid}/gifts/{emp['HO0003']}", json={"dropped": True}).status_code == 200
+    assert b.get("/api/v1/portal/me").json()["gift_desk"] == {"in": 1, "total": 4}
 
     w = a.post("/api/v1/portal/wall", json={"body": "  Thank you, Santa!   Loved the plant.  "}).json()
     assert w["notes"][0] == {**w["notes"][0], "name": "Asha Rao", "body": "Thank you, Santa! Loved the plant.", "mine": True}

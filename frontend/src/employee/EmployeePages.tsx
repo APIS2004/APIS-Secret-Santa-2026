@@ -3,11 +3,15 @@ import { useSearchParams } from 'react-router'
 import { api, exchangeAt, fmtDate, fmtDateTime } from '../api'
 import { Alert, Button, Field, inputCls } from '../components/ui'
 import { Bee, Countdown, Logo, Snow, SuccessCheck, celebrate } from '../components/festive'
+import { snowDensity } from '../components/motion'
+import { VLink } from '../components/transitions'
 
-export function Shell({ children, lead, countdownTo, countdownLabel, wide, hero, kicker, title, actions, compact }: {
+export function Shell({ children, lead, countdownTo, countdownLabel, wide, hero, kicker, title, actions, compact, snowTo }: {
   children: ReactNode
   lead?: ReactNode
   countdownTo?: string | null
+  /** The gift exchange start, for snow that gets heavier as it nears (defaults to countdownTo). */
+  snowTo?: string | null
   countdownLabel?: string
   wide?: boolean
   /** Illustration shown beside the title on large screens. */
@@ -24,12 +28,12 @@ export function Shell({ children, lead, countdownTo, countdownLabel, wide, hero,
   return (
     <div className="flex min-h-full flex-col bg-white">
       <header className="night relative overflow-hidden text-white">
-        <Snow density={90} />
+        <Snow density={snowDensity((snowTo ?? countdownTo) ? new Date((snowTo ?? countdownTo)!) : null)} />
         <div className="relative mx-auto max-w-6xl px-5 sm:px-8">
           <div className="flex items-center justify-between gap-4 py-5">
             <a href="/" className="rounded-lg transition hover:opacity-90" aria-label="APIS Secret Santa home"><Logo className="h-11 sm:h-12" /></a>
             {!onMyPage && (
-              <a href="/santa" className="inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/10">My page</a>
+              <VLink to="/santa" className="inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/10">My page</VLink>
             )}
           </div>
           <div className={`grid items-center gap-10 ${compact ? 'pb-16 pt-1 sm:pb-28' : 'pb-28 pt-4'} sm:pt-8 ${hero ? 'lg:grid-cols-[1.05fr_.95fr] lg:pb-32' : ''}`}>

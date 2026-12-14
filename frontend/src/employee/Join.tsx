@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { VLink } from '../components/transitions'
 import { motion } from 'motion/react'
+import { EASE } from '../components/motion'
 import { api } from '../api'
 import { Buzzy, BuzzySays, type Mood } from '../components/buzzy'
 import { SuccessCheck, celebrate } from '../components/festive'
@@ -38,7 +39,7 @@ function Progress({ step }: { step: number }) {
         {STEPS.map((s, i) => (
           <li key={s} aria-current={i === step ? 'step' : undefined} className="h-1.5 overflow-hidden rounded-full bg-paper-200">
             <span className="sr-only">{s}</span>
-            <motion.span className="block h-full rounded-full bg-navy-600" initial={false} animate={{ width: i <= step ? '100%' : '0%' }} transition={{ duration: .5, ease: [.2, .8, .2, 1] }} />
+            <motion.span className="block h-full rounded-full bg-navy-600" initial={false} animate={{ width: i <= step ? '100%' : '0%' }} transition={{ duration: .5, ease: EASE }} />
           </li>
         ))}
       </ol>
@@ -50,7 +51,7 @@ function Progress({ step }: { step: number }) {
 function StepPane({ id, dir, children }: { id: number; dir: number; children: ReactNode }) {
   return (
     <motion.div key={id} initial={{ opacity: 0, x: dir * 36 }} animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: .32, ease: [.2, .8, .2, 1] }}>
+      transition={{ duration: .32, ease: EASE }}>
       {children}
     </motion.div>
   )
@@ -128,7 +129,7 @@ export default function Join() {
       <Shell lead="Secret Santa 2026">
         <Panel>
           {say('wait', event === null ? 'Registration has not opened yet. HR will email everyone when it does.' : 'Registration is closed. If you registered, your personal page has everything.')}
-          <Link to="/santa" className={ctaCls}>Open my page <Arrow /></Link>
+          <VLink to="/santa" className={ctaCls}>Open my page <Arrow /></VLink>
         </Panel>
       </Shell>
     )

@@ -142,6 +142,15 @@ def _my_santa(db: Session, event: Event, emp: Employee, reg: Registration | None
                                               Assignment.recipient_employee_id == emp.id))
 
 
+def _gift_desk(db: Session, event: Event) -> dict | None:
+    """Exchange day only: how many gifts have reached the HR desk, as counts (never names)."""
+    if _event_day(event) != "today":
+        return None
+    total, dropped = db.execute(select(func.count(Registration.id), func.count(Registration.gift_dropped_at))
+                                .where(Registration.event_id == event.id, Registration.approved.is_(True))).one()
+    return {"in": dropped, "total": total}
+
+
 def _me(db: Session, ctx: EmployeeContext) -> dict:
     event, emp = ctx.event, ctx.employee
     reg = _reg(db, ctx)
@@ -156,6 +165,7 @@ def _me(db: Session, ctx: EmployeeContext) -> dict:
         "santa_revealed": _my_santa(db, event, emp, reg) is not None,
         "chat": chat_state(event) if reg and reg.approved else "off",
         "wall": bool(reg and reg.approved and wall_open(event)),
+        "gift_desk": _gift_desk(db, event) if reg and reg.approved else None,
         "event": {"name": event.name, "status": event.status, "event_date": event.event_date, "event_time": event.event_time,
                   "registration_end": event.registration_end, "assignment_release_at": event.assignment_release_at,
                   "gift_budget": event.gift_budget, "venue": event.venue, "instructions": event.instructions,

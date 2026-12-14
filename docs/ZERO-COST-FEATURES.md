@@ -58,3 +58,20 @@ Always-on availability is not promised on the free Render plan.
 - Polish build (CI run 49181308478, commit 85edb60, all four jobs passed), checked in the browser with synthetic employees: the page stays at the top when chat has messages; the chat opens on the newest message from the other person; the red "new message" dot appears on the other tab and clears when opened; Report and wall Delete ask first and No cancels; "2 of 3 notes left" counts down; link boxes show "Link to amazon.in" for an address without https, warn on text that is not a web address, and remove a link in one tap; the saved link is normalised to https.
 - The offline service worker could not be checked in the built-in browser pane, which never requests `/sw.js` (the server serves it correctly as JavaScript). Check it in Chrome or on a phone.
 - Not tested: real Android and iPhone devices (vibration, share sheet, install to home screen) and the offline page on a phone.
+
+## UI and animation round (10 suggestions, built)
+
+All ten use only the browser, CSS and libraries already in the app (`motion`, `canvas-confetti`). No new dependency, service or cost.
+
+| # | Feature | How | Where |
+|---|---|---|---|
+| 1 | Page transitions | Browser View Transitions API (`document.startViewTransition`); the gold gift keeps one name so it glides between pages. Browsers without it change page as before. | `components/transitions.tsx`, `index.css` |
+| 2 | Live draw moment | When the draw countdown ends, the page checks every 20 s for up to 10 minutes. When the match lands (or on the first visit after the draw), Buzzy carries in a sealed envelope that opens into the Golden Gift. | `MyPage.tsx` |
+| 3 | Gift that wraps itself | Plain box, then wrapped with a ribbon tied on, then on the HR desk, each with its own short animation. | `employee/GiftProgress.tsx` |
+| 4 | Gift-desk meter | Exchange day only: "N of M gifts are in". Counts only, from `/portal/me` (`gift_desk`), never names. Tested in `test_thank_you_wall_and_insights`. | `GiftProgress.tsx`, `portal.py` |
+| 5 | Instant chat sending | The message shows at once as "Sending..."; on failure it says why, with "Tap to retry" and "Remove". | `SantaChat.tsx` |
+| 6 | One set of timings | `EASE`, `DUR`, `STAGGER`, `SPRING` in `components/motion.ts`, mirrored as CSS variables. | all animated screens |
+| 7 | Gentler reduced motion | `MotionConfig reducedMotion="user"` keeps fades and drops movement; CSS swaps rises and pops for fades; the Golden Gift glows and the name fades in instead of skipping. | `main.tsx`, `index.css`, `MyPage.tsx` |
+| 8 | HR milestones | A stamp, light confetti and a toast for closing registration (with Undo, which reopens it), releasing the draw and completing the event. Release and complete cannot be undone, so they have no Undo. | `admin/Milestone.tsx` |
+| 9 | Snow tracks the countdown | Light snow 30+ days out, heavier each day, full on the exchange day, plus Buzzy dancing on the event-day card. | `components/motion.ts`, `EmployeePages.tsx` |
+| 10 | HR first-login tour | Three coach marks on the Dashboard (next step, sharing, Insights), once per user per browser, skippable with Esc; Buzzy on every empty state. | `admin/Tour.tsx`, `components/ui.tsx` |

@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { ApiError, api, fmtDate, fmtDateTime, setCsrf } from '../api'
 import { Buzzy, BuzzySays } from '../components/buzzy'
 import { motion } from 'motion/react'
+import { EASE } from '../components/motion'
 import { GoldenBox, celebrate } from '../components/festive'
 import { Alert, Button, Field, inputCls } from '../components/ui'
 import { CalendarLink, Panel, PreferenceFields, Shell, type Prefs } from './EmployeePages'
@@ -11,6 +12,9 @@ import { LinkList } from '../components/links'
 import { SantaChat } from './SantaChat'
 import { ThankYouWall } from './Wall'
 import { ShareCardButton, SoundToggle, buzz, playChime } from '../components/delight'
+import { GIFT_VT } from '../components/transitions'
+import { DUR, reducedMotion } from '../components/motion'
+import { GiftDeskMeter, WrapStages } from './GiftProgress'
 import { RULES, RuleIcon, Timeline, exchangeStart } from './Welcome'
 
 const h3 = 'font-display text-3xl text-ink'
@@ -27,7 +31,7 @@ function DrawRing({ to }: { to: string }) {
       <svg width="170" height="170" viewBox="0 0 170 170" className="-rotate-90">
         <circle cx="85" cy="85" r="74" stroke="#e3e8e5" strokeWidth="12" fill="none" />
         <motion.circle cx="85" cy="85" r="74" stroke="#1d6b52" strokeWidth="12" fill="none" strokeLinecap="round" strokeDasharray={c}
-          initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - frac) }} transition={{ duration: 1.6, ease: [.2, .8, .2, 1], delay: .3 }} />
+          initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - frac) }} transition={{ duration: 1.6, ease: EASE, delay: .3 }} />
       </svg>
       <div className="absolute inset-0 grid place-content-center text-center">
         <b className="font-display block whitespace-nowrap text-[34px] text-ink">{days}d {hours}h</b>
@@ -54,6 +58,8 @@ interface Me {
   chat: 'off' | 'open' | 'closed'
   /** Thank-you wall is open (exchange day onwards, participants only). */
   wall: boolean
+  /** Exchange day only: gifts handed in at the HR desk, as counts. */
+  gift_desk: { in: number; total: number } | null
   feedback_open: boolean
   feedback_submitted: boolean
   announcements: { id: number; title: string; body: string | null; created_at: string }[]
@@ -140,6 +146,25 @@ export default function MyPage() {
   }, [])
   useEffect(load, [load])
 
+  // The live draw moment: once the countdown to the draw is over, check every 20 seconds (for up to 10 minutes).
+  const [arrived, setArrived] = useState(false)
+  const releaseAt = me?.stage === 'waiting' ? me.event.assignment_release_at : null
+  useEffect(() => {
+    if (!releaseAt) return
+    const at = new Date(releaseAt).getTime()
+    if (Date.now() - at > 10 * 60_000) return
+    let timer = 0
+    const check = () => {
+      if (Date.now() < at) { timer = window.setTimeout(check, Math.min(at - Date.now() + 500, 60_000)); return }
+      if (Date.now() - at > 10 * 60_000) return
+      api<Me>('/portal/me').then((r) => {
+        if (r.stage === 'revealed') { setArrived(true); setMe(r) } else timer = window.setTimeout(check, 20_000)
+      }).catch(() => { timer = window.setTimeout(check, 20_000) })
+    }
+    timer = window.setTimeout(check, Math.max(0, at - Date.now()) + 500)
+    return () => window.clearTimeout(timer)
+  }, [releaseAt])
+
   if (error) return <Shell><Panel><Alert tone="error">{error}</Alert></Panel></Shell>
   if (me === undefined) return <Shell><Panel><div className="skeleton h-48 rounded-xl" /></Panel></Shell>
   if (me === null) return <Shell title="My Secret Santa page" lead="Your personal page: your status, your gift hints and, after the draw, your Golden Gift."><Panel><RequestLink /></Panel></Shell>
@@ -147,7 +172,7 @@ export default function MyPage() {
   const ev = me.event
   const countdownTo = me.stage === 'waiting' && ev.assignment_release_at ? ev.assignment_release_at : exchangeStart(ev)
   return (
-    <Shell wide compact countdownTo={countdownTo} countdownLabel={me.stage === 'waiting' && ev.assignment_release_at ? 'to the draw' : 'to the gift exchange'}
+    <Shell wide compact countdownTo={countdownTo} snowTo={exchangeStart(ev)} countdownLabel={me.stage === 'waiting' && ev.assignment_release_at ? 'to the draw' : 'to the gift exchange'}
       title={<>Hello {me.employee.first_name}</>}
       kicker={{ not_registered: 'Not registered', confirm_email: 'Almost in: confirm your email', waiting: 'You are in the draw', not_in_draw: 'Not in this year\'s draw', revealed: 'Your Golden Gift is open', completed: 'Thank you for taking part' }[me.stage]}
       lead="This is your own Secret Santa page. Only you can see it.">
@@ -155,7 +180,8 @@ export default function MyPage() {
         {/* The card that matters right now comes first (Golden Gift, waiting room, event day); context follows. */}
         {me.event_day === 'today' && (me.stage === 'revealed' || me.stage === 'completed') && <EventDay me={me} />}
         {me.santa_revealed && <SantaReveal me={me} />}
-        <StageView me={me} reload={load} setMe={setMe} />
+        {me.gift_desk && <GiftDeskMeter desk={me.gift_desk} />}
+        <StageView me={me} reload={load} setMe={setMe} arrived={arrived} />
         {me.wall && <ThankYouWall />}
         {me.chat !== 'off' && <SantaChat />}
         {me.announcements.length > 0 && (
@@ -183,7 +209,7 @@ export default function MyPage() {
   )
 }
 
-function StageView({ me, reload, setMe }: { me: Me; reload: () => void; setMe: (m: Me) => void }) {
+function StageView({ me, reload, setMe, arrived }: { me: Me; reload: () => void; setMe: (m: Me) => void; arrived?: boolean }) {
   switch (me.stage) {
     case 'not_registered':
       return (
@@ -220,7 +246,7 @@ function StageView({ me, reload, setMe }: { me: Me; reload: () => void; setMe: (
     case 'not_in_draw':
       return <Panel><BuzzySays mood="think">The draw is done, but you are not in it this year. If you think this is a mistake, please contact the HR team.</BuzzySays></Panel>
     case 'revealed':
-      return <Revealed me={me} setMe={setMe} />
+      return <Revealed me={me} setMe={setMe} arrived={arrived} />
     case 'completed':
       return (
         <>
@@ -265,7 +291,7 @@ function EventDay({ me }: { me: Me }) {
           </ul>
           {!r?.gift_dropped && <p className="mt-5 rounded-xl bg-honey-300/15 px-4 py-3 text-sm text-honey-300">Your gift has not reached the desk yet. Please hand it in before the exchange so nobody is left out.</p>}
         </div>
-        <Buzzy mood="cheer" size={170} className="mx-auto" />
+        <Buzzy mood="cheer" size={170} className="buzzy-dance mx-auto" />
       </div>
     </Panel>
   )
@@ -308,9 +334,17 @@ function SantaReveal({ me }: { me: Me }) {
   )
 }
 
-function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?: boolean }) {
-  const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+function Revealed({ me, setMe, quiet, arrived }: { me: Me; setMe: (m: Me) => void; quiet?: boolean; arrived?: boolean }) {
+  const reduced = reducedMotion()
   const seenKey = `gg-opened-${me.employee.employee_code}`
+  // The envelope arrives when the draw lands while the page is open, and on the first visit after it.
+  const [envelope, setEnvelope] = useState(() => !quiet && !reduced && (!!arrived || !localStorage.getItem(seenKey)))
+  useEffect(() => {
+    if (!envelope) return
+    buzz([30, 60, 30])
+    const t = window.setTimeout(() => setEnvelope(false), 2800)
+    return () => window.clearTimeout(t)
+  }, [envelope])
   const [match, setMatch] = useState<Match | null>(null)
   const [phase, setPhase] = useState<'closed' | 'opening' | 'open'>(() => (quiet || localStorage.getItem(seenKey) ? 'open' : 'closed'))
   const [error, setError] = useState<string | null>(null)
@@ -321,15 +355,34 @@ function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?
 
   const open = (skip = false) => {
     localStorage.setItem(seenKey, '1')
-    if (skip || reduced) { setPhase('open'); return }
+    if (skip) { setPhase('open'); return }
     setPhase('opening')
     buzz([20, 50, 20])
     playChime(0.85)
     setTimeout(() => buzz([40, 40, 90]), 850)
     api<Match>('/portal/assignment').then(setMatch).catch((e) => setError(e instanceof Error ? e.message : String(e)))
     setTimeout(() => celebrate({ y: 0.45, big: true }), 850)
-    setTimeout(() => setPhase('open'), 1500)
+    // Reduced motion: no confetti or lid; the box glows, then the name fades in.
+    setTimeout(() => setPhase('open'), reduced ? DUR.reveal * 1000 : 1500)
   }
+
+  if (envelope && phase === 'closed')
+    return (
+      <Panel dark className="relative overflow-hidden py-12 text-center">
+        <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-medium ring-1 ring-white/15"><i className="live-dot h-2 w-2 rounded-full bg-[#5ee19a]" />The draw is done</span>
+        <h2 className="font-display mt-4 text-5xl sm:text-6xl">Special delivery!</h2>
+        <p className="mt-3 text-lg text-white/75" role="status">Buzzy is bringing your match.</p>
+        <div className="env-fly env-out relative mx-auto mt-8 h-56 w-72" aria-hidden="true">
+          <svg viewBox="0 0 240 160" className="h-full w-full drop-shadow-[0_24px_30px_rgba(0,0,0,.35)]">
+            <rect x="10" y="20" width="220" height="130" rx="10" fill="#fff8e6" />
+            <path d="M10 140 L120 70 L230 140" fill="none" stroke="#e6d6ac" strokeWidth="3" />
+            <path className="env-flap" d="M10 22 L120 100 L230 22 Z" fill="#f3e3b8" stroke="#e6d6ac" strokeWidth="3" />
+            <circle cx="120" cy="96" r="17" fill="#c8102e" /><path d="M112 96h16M120 88v16" stroke="#ffd45a" strokeWidth="3" strokeLinecap="round" />
+          </svg>
+          <div className="absolute -right-10 -top-14"><Buzzy mood="excited" size={92} /></div>
+        </div>
+      </Panel>
+    )
 
   if (phase !== 'open')
     return (
@@ -341,7 +394,7 @@ function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?
           className={`relative mx-auto mt-6 grid h-72 w-72 cursor-pointer place-items-center rounded-full focus-visible:outline-offset-8 ${phase === 'opening' ? 'gift-opening' : ''}`}>
           <span className="gg-rays pointer-events-none absolute -inset-12 opacity-70" aria-hidden="true" />
           {/* The bob is on the artwork, not the button, so the tap target stays still. */}
-          <span className={`relative block transition-transform duration-300 hover:scale-105 ${phase === 'opening' ? '' : 'gift-idle'}`}><GoldenBox size={230} /></span>
+          <span style={GIFT_VT} className={`relative block transition-transform duration-300 hover:scale-105 ${phase === 'opening' ? 'rm-glow' : 'gift-idle'}`}><GoldenBox size={230} /></span>
         </button>
         <div className="pointer-events-none absolute bottom-10 right-[8%] hidden sm:block" aria-hidden="true"><Buzzy mood={phase === 'opening' ? 'cheer' : 'excited'} size={96} enter /></div>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
@@ -400,7 +453,8 @@ function GiftReady({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
   return (
     <Panel>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
+        <WrapStages stage={me.registration?.gift_dropped ? 3 : ready ? 2 : 1} />
+        <div className="min-w-0 flex-1">
           <h3 className={h3}>{me.registration?.gift_dropped ? 'Gift received at the desk' : ready ? 'Gift ready. Well done!' : 'Got your gift?'}</h3>
           <p className="mt-2 text-[15px] text-muted">
             {me.registration?.gift_dropped ? 'HR has your gift. See you at the exchange!' : ready ? 'Remember to drop it at the collection point before the exchange.'
