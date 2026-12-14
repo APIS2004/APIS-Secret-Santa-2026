@@ -2,6 +2,8 @@ import { Navigate, Route, Routes } from 'react-router'
 import { AdminProvider } from './AdminContext'
 import AdminLayout from './AdminLayout'
 import Assignments from './Assignments'
+import SantaChatAdmin from './Chat'
+import Insights from './Insights'
 import Dashboard from './Dashboard'
 import Emails from './Emails'
 import Employees from './Employees'
@@ -25,6 +27,8 @@ export default function AdminApp() {
           <Route path="readiness" element={<Readiness />} />
           <Route path="gifts" element={<Gifts />} />
           <Route path="announcements" element={<Announcements />} />
+          <Route path="chat" element={<SantaChatAdmin />} />
+          <Route path="insights" element={<Insights />} />
           <Route path="event" element={<EventSettings />} />
           <Route path="employees" element={<Employees />} />
           <Route path="registrations" element={<Registrations />} />

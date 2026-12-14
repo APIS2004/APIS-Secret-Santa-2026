@@ -5,6 +5,7 @@ import { Alert, Button, Field, inputCls } from '../components/ui'
 import type { AdminUser } from '../types'
 import { useAdmin } from './AdminContext'
 import { motion } from 'motion/react'
+import { EASE } from '../components/motion'
 import { ChristmasScene, Logo, Snow } from '../components/festive'
 
 export default function Login() {
@@ -52,7 +53,7 @@ export default function Login() {
         </div>
       </div>
       <div className="flex items-center justify-center bg-white p-6">
-        <motion.form onSubmit={submit} className="w-full max-w-sm space-y-5" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .5, ease: [.2, .8, .2, 1] }}>
+        <motion.form onSubmit={submit} className="w-full max-w-sm space-y-5" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .5, ease: EASE }}>
           <div className="lg:hidden"><Logo className="h-12" /></div>
           <div>
             <h2 className="font-display text-5xl text-ink">Sign in</h2>

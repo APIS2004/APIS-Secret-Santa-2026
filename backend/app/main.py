@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select, text
 
-from app.api.v1 import assignments, auth, emails, employees, events, operations, portal, public, registrations, reports
+from app.api.v1 import assignments, auth, chat, emails, employees, events, operations, portal, public, registrations, reports, wall
 from app.core.config import get_settings
 from app.core.security import hash_password, password_problem
 from app.database import SessionLocal
@@ -78,14 +78,14 @@ def create_app() -> FastAPI:
         else:
             response.headers.setdefault(
                 "Content-Security-Policy",
-                "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; "
+                "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; "
                 "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
             )
         if settings.is_production:
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         return response
 
-    for r in (auth, employees, events, registrations, assignments, emails, reports, public, portal, operations):
+    for r in (auth, employees, events, registrations, assignments, emails, reports, public, portal, operations, chat, wall):
         app.include_router(r.router, prefix="/api/v1")
 
     @app.get("/api/health")

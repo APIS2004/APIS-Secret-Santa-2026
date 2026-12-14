@@ -179,6 +179,7 @@ def render_job(db: Session, job: EmailJob, settings: Settings) -> OutgoingEmail:
             recipient_name=recipient.name,
             recipient_department=recipient.department or "",
             recipient_wishlist=(reg.wishlist if reg else "") or "",
+            recipient_links=(reg.wishlist_links if reg else None) or [],
             recipient_gift_preference=(reg.gift_preference if reg else "") or "",
             recipient_interests=(reg.interests if reg else "") or "",
             recipient_avoid=(reg.avoid if reg else "") or "",
@@ -211,7 +212,7 @@ def preview(db: Session, template: str, event: Event | None) -> dict:
            "link": f"{settings.public_base_url.rstrip('/')}/confirm?token=SAMPLE", "recipient_has_image": False,
            "register_url": f"{settings.public_base_url.rstrip('/')}/register", "link_expires": "(expiry date)",
            "recipient_name": "Sample Colleague",
-           "recipient_department": "Sample Department", "recipient_wishlist": "Books, plants, coffee",
+           "recipient_department": "Sample Department", "recipient_wishlist": "Books, plants, coffee", "recipient_links": ["https://www.example.com/gift-idea"],
            "recipient_gift_preference": "Something for the desk", "recipient_interests": "Reading, cricket",
            "recipient_avoid": "No chocolates (allergy)", "require_verification": True,
            "portal_url": f"{settings.public_base_url.rstrip('/')}/admin", "title": "Registration closed", "lines": ["Registered: 42", "Eligible: 60"]}

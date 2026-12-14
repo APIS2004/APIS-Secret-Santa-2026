@@ -89,6 +89,7 @@ export interface RegistrationRow {
   interests: string | null
   avoid: string | null
   wishlist: string | null
+  wishlist_links: string[]
   designation: string | null
   invited_at: string | null
   registered_at: string | null

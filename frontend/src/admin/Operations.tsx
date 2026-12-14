@@ -3,6 +3,8 @@ import { api, fmtDate, fmtDateTime } from '../api'
 import { Alert, Badge, Button, Card, Empty, Field, inputCls, PageHeader, Spinner, Stat, Table, td, useConfirm } from '../components/ui'
 import { useFlash, useLoad } from '../hooks'
 import { useAdmin } from './AdminContext'
+import { WhatsAppButton } from '../components/share'
+import type { EventT } from '../types'
 
 function NoEvent() {
   return <Empty>Create an event first (Event Settings).</Empty>
@@ -82,7 +84,7 @@ export function Readiness() {
           </div>
           {can.write && (
             <Card title="Add a task" className="mt-6">
-              <form onSubmit={add} className="grid gap-3 md:grid-cols-[2fr_1fr_1fr_1fr_auto] md:items-end">
+              <form onSubmit={add} className="grid grid-cols-1 gap-3 md:grid-cols-[2fr_1fr_1fr_1fr_auto] md:items-end">
                 <Field label="Task"><input className={inputCls} required minLength={2} value={adding.title} onChange={(e) => setAdding({ ...adding, title: e.target.value })} /></Field>
                 <Field label="Group"><input className={inputCls} list="task-groups" value={adding.category} onChange={(e) => setAdding({ ...adding, category: e.target.value })} /></Field>
                 <Field label="Owner"><input className={inputCls} value={adding.owner} onChange={(e) => setAdding({ ...adding, owner: e.target.value })} /></Field>
@@ -243,6 +245,37 @@ export function Gifts() {
   )
 }
 
+// WhatsApp reminders ---------------------------------------------------------------------------
+
+/** Ready-made reminder texts. HR taps the button and picks the group in WhatsApp: no paid API, nothing automatic. */
+export function reminderTexts(e: EventT, origin: string) {
+  const sign = '\n\nHR Team, APIS India Limited'
+  const when = [e.event_date ? fmtDate(e.event_date) : '', e.event_time ?? '', e.venue ? `at ${e.venue}` : ''].filter(Boolean).join(', ')
+  return [
+    e.registration_end && { key: 'closing', title: 'Registration closing', text: `Last call for Secret Santa 2026! Registration closes ${fmtDateTime(e.registration_end)}. It takes 2 minutes: ${e.registration_url}${sign}` },
+    { key: 'match', title: 'Check your match', text: `Secret Santa matches are out! Open the email from HR, or your personal page: ${origin}/santa (use your employee ID). Keep it secret!${sign}` },
+    e.event_date && { key: 'gift', title: 'Gift reminder', text: `Friendly reminder: please wrap your Secret Santa gift${e.gift_budget ? ` (budget ${e.gift_budget})` : ''}, write your colleague's name on it and drop it at the HR desk before the exchange on ${fmtDate(e.event_date)}.${sign}` },
+    e.event_date && { key: 'day', title: 'Exchange day', text: `Today is Secret Santa day! Gift exchange: ${when}. See you there!${sign}` },
+  ].filter(Boolean) as { key: string; title: string; text: string }[]
+}
+
+function WhatsAppReminders({ event }: { event: EventT }) {
+  const items = reminderTexts(event, window.location.origin)
+  return (
+    <Card title="Reminders for WhatsApp groups" className="mb-6">
+      <p className="mb-4 text-sm text-muted">Emails still go out automatically. For WhatsApp, tap a reminder and choose the group yourself. Never post matches or names.</p>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {items.map((r) => (
+          <div key={r.key} className="flex flex-col justify-between gap-3 rounded-xl bg-paper p-4">
+            <div><p className="font-semibold text-ink">{r.title}</p><p className="mt-1 line-clamp-3 whitespace-pre-line text-sm text-muted">{r.text}</p></div>
+            <WhatsAppButton text={r.text} label="Send on WhatsApp" className="self-start" />
+          </div>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
 // Announcements --------------------------------------------------------------------------------
 
 interface Ann { id: number; title: string; body: string | null; published: boolean; created_at: string }
@@ -270,6 +303,7 @@ export function Announcements() {
           </form>
         </Card>
       )}
+      <WhatsAppReminders event={event} />
       {loading && !data ? <Spinner /> : !data?.length ? <Empty>No announcements yet.</Empty> : (
         <div className="space-y-3">
           {data.map((a) => (

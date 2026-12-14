@@ -3,6 +3,7 @@ import { api, download, fmtDateTime } from '../api'
 import { Alert, Badge, Button, Card, Empty, Field, humanize, inputCls, Modal, PageHeader, Spinner, statusTone, Table, td, useConfirm } from '../components/ui'
 import { useFlash, useLoad, usePoll } from '../hooks'
 import type { RegistrationRow } from '../types'
+import { LinkList } from '../components/links'
 import { useAdmin } from './AdminContext'
 
 const EDITABLE = ['APPROVED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED']
@@ -135,6 +136,7 @@ function RegistrationDetail({ eventId, r, editable, onSaved }: { eventId: number
           {row('Interests', r.interests)}
           <div className="sm:col-span-2">{row('Please avoid', r.avoid)}</div>
           <div className="sm:col-span-2">{row('Wishlist', r.wishlist)}</div>
+          {r.wishlist_links?.length > 0 && <div className="sm:col-span-2"><p className="mb-2 text-[13px] text-muted">Gift idea links</p><LinkList links={r.wishlist_links} /></div>}
         </dl>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">

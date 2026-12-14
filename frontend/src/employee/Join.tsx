@@ -1,11 +1,13 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { VLink } from '../components/transitions'
 import { motion } from 'motion/react'
+import { EASE } from '../components/motion'
 import { api } from '../api'
 import { Buzzy, BuzzySays, type Mood } from '../components/buzzy'
 import { SuccessCheck, celebrate } from '../components/festive'
 import { Alert, Button, Field, inputCls } from '../components/ui'
-import { Arrow, Panel, PreferenceFields, Shell, ctaCls, type Prefs } from './EmployeePages'
+import { WhatsAppButton, ShareOrCopy } from '../components/share'
+import { Arrow, Panel, PreferenceFields, Shell, ctaCls, emptyPrefs, type Prefs } from './EmployeePages'
 import { PhotoPicker } from './PhotoPicker'
 import { RULES, RuleIcon, exchangeStart, usePublicEvent } from './Welcome'
 
@@ -37,7 +39,7 @@ function Progress({ step }: { step: number }) {
         {STEPS.map((s, i) => (
           <li key={s} aria-current={i === step ? 'step' : undefined} className="h-1.5 overflow-hidden rounded-full bg-paper-200">
             <span className="sr-only">{s}</span>
-            <motion.span className="block h-full rounded-full bg-navy-600" initial={false} animate={{ width: i <= step ? '100%' : '0%' }} transition={{ duration: .5, ease: [.2, .8, .2, 1] }} />
+            <motion.span className="block h-full rounded-full bg-navy-600" initial={false} animate={{ width: i <= step ? '100%' : '0%' }} transition={{ duration: .5, ease: EASE }} />
           </li>
         ))}
       </ol>
@@ -49,7 +51,7 @@ function Progress({ step }: { step: number }) {
 function StepPane({ id, dir, children }: { id: number; dir: number; children: ReactNode }) {
   return (
     <motion.div key={id} initial={{ opacity: 0, x: dir * 36 }} animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: .32, ease: [.2, .8, .2, 1] }}>
+      transition={{ duration: .32, ease: EASE }}>
       {children}
     </motion.div>
   )
@@ -68,7 +70,7 @@ export default function Join() {
   const [me, setMe] = useState<Found | null>(null)
   const [manual, setManual] = useState({ name: '', email: '', department: '' })
   const [email, setEmail] = useState('')
-  const [prefs, setPrefs] = useState<Prefs>({ gift_preference: '', interests: '', avoid: '', wishlist: '' })
+  const [prefs, setPrefs] = useState<Prefs>(emptyPrefs)
   const [photo, setPhoto] = useState<string | null>(null)
   const [accepted, setAccepted] = useState(false)
   const [website, setWebsite] = useState('') // honeypot
@@ -77,7 +79,9 @@ export default function Join() {
   const [done, setDone] = useState<{ status: string; message: string } | null>(null)
   const [linkMsg, setLinkMsg] = useState<string | null>(null)
 
-  const go = (n: number) => { setError(null); setDir(n >= step ? 1 : -1); setStep(n); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  // Bring the form card (not the page top) into view, so on a phone the next step is on screen.
+  const toCard = () => requestAnimationFrame(() => document.getElementById('join-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  const go = (n: number) => { setError(null); setDir(n >= step ? 1 : -1); setStep(n); toCard() }
 
   async function find(e: FormEvent) {
     e.preventDefault()
@@ -105,14 +109,14 @@ export default function Join() {
     try {
       const r = await api<{ status: string; message: string }>('/public/register', {
         body: {
-          employee_code: code, consent: accepted, website, gift_image: photo, ...prefs,
+          employee_code: code, consent: accepted, website, gift_image: photo, ...prefs, wishlist_links: prefs.wishlist_links.filter((l) => l.trim()),
           email: unknown ? manual.email : me?.needs_email ? email : null,
           name: unknown ? manual.name : null, department: unknown ? manual.department : null,
         },
       })
       setDone(r)
       if (r.status === 'registered') celebrate({ big: true })
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      toCard()
     } catch (err) { setError(err instanceof Error ? err.message : String(err)) } finally { setBusy(false) }
   }
 
@@ -125,14 +129,18 @@ export default function Join() {
       <Shell lead="Secret Santa 2026">
         <Panel>
           {say('wait', event === null ? 'Registration has not opened yet. HR will email everyone when it does.' : 'Registration is closed. If you registered, your personal page has everything.')}
-          <Link to="/santa" className={ctaCls}>Open my page <Arrow /></Link>
+          <VLink to="/santa" className={ctaCls}>Open my page <Arrow /></VLink>
         </Panel>
       </Shell>
     )
 
+  // Only the public form link: no names, no personal data.
+  const inviteText = `I just joined APIS Secret Santa 2026! One colleague, one gift, a little mystery before Christmas. It takes 2 minutes: ${event.registration_url || `${window.location.origin}/register`}`
+
   if (done)
     return (
-      <Shell countdownTo={exchangeStart(event)}>
+      <Shell compact countdownTo={exchangeStart(event)}>
+        <div id="join-card" className="scroll-mt-4" />
         <Panel className="text-center">
           <SuccessCheck />
           <h2 className="font-display mt-5 text-4xl text-ink sm:text-5xl">{done.status === 'registered' ? `Nearly there${firstName ? `, ${firstName}` : ''}!` : 'You are already registered'}</h2>
@@ -147,12 +155,22 @@ export default function Join() {
               </div>
             </motion.div>
           )}
+          {done.status === 'registered' && (
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .9 }} className="mx-auto mt-6 max-w-md">
+              <p className="text-[15px] text-muted">More colleagues, more fun. Invite your team:</p>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <WhatsAppButton text={inviteText} label="Invite on WhatsApp" />
+                <ShareOrCopy text={inviteText} title="APIS Secret Santa 2026" label="Copy invite" />
+              </div>
+            </motion.div>
+          )}
         </Panel>
       </Shell>
     )
 
   return (
-    <Shell countdownTo={exchangeStart(event)} title={<>Join Secret Santa</>} lead="Two minutes, four short steps. Buzzy will guide you.">
+    <Shell compact countdownTo={exchangeStart(event)} title={<>Join Secret Santa</>} lead="Two minutes, four short steps. Buzzy will guide you.">
+      <div id="join-card" className="scroll-mt-4" />
       <Panel>
         <Progress step={step} />
 

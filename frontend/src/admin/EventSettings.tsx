@@ -5,6 +5,7 @@ import { useFlash } from '../hooks'
 import type { EventT } from '../types'
 import { useAdmin } from './AdminContext'
 import { Automation, ShareLink } from './Automation'
+import { milestone } from './Milestone'
 
 const LOCKED_AFTER = ['PARTICIPANTS_APPROVED', 'ASSIGNMENTS_GENERATED', 'ASSIGNMENTS_RELEASED', 'EVENT_COMPLETED', 'ARCHIVED']
 
@@ -112,6 +113,11 @@ export default function EventSettings() {
                 await api(`/events/${event.id}/actions/${a}`, { method: 'POST' })
                 await refreshEvents()
                 flash.ok(`${ACTION_INFO[a].label}: done.`)
+                if (a === 'close_registration') milestone({
+                  stamp: 'Registration closed', text: 'Nobody else can join. Next: approve the participants.',
+                  undo: { label: 'Undo', run: async () => { await api(`/events/${event.id}/actions/open_registration`, { method: 'POST' }); await refreshEvents() } },
+                })
+                if (a === 'complete') milestone({ stamp: 'Event complete', text: 'Thank you, HR team. Feedback stays open for everyone.' })
               }, ACTION_INFO[a].label, ACTION_INFO[a].variant)}>
                 {ACTION_INFO[a].label}
               </Button>
@@ -126,7 +132,7 @@ export default function EventSettings() {
 
       <form onSubmit={save}>
         <Card title="Event details" actions={can.write && <Button type="submit" busy={busy}>{creating ? 'Create event' : 'Save changes'}</Button>}>
-          <fieldset disabled={ro} className="grid gap-5 md:grid-cols-2">
+          <fieldset disabled={ro} className="grid grid-cols-1 gap-5 md:grid-cols-2">
             <Field label="Event name"><input className={inputCls} required value={form.name} onChange={(e) => set('name', e.target.value)} /></Field>
             <Field label="Gift exchange date"><input className={inputCls} type="date" value={form.event_date} onChange={(e) => set('event_date', e.target.value)} /></Field>
             <Field label="Registration opens (IST)"><input className={inputCls} type="datetime-local" disabled={locked} value={form.registration_start} onChange={(e) => set('registration_start', e.target.value)} /></Field>
@@ -144,7 +150,7 @@ export default function EventSettings() {
         </Card>
         <Card title="Eligibility & allocation rules" className="mt-6">
           {locked && <div className="mb-4"><Alert tone="warning">These rules are locked because participants are already approved.</Alert></div>}
-          <fieldset disabled={ro || locked} className="grid gap-5 md:grid-cols-2">
+          <fieldset disabled={ro || locked} className="grid grid-cols-1 gap-5 md:grid-cols-2">
             <Field label="Eligible location values" hint="Comma-separated, exactly as they appear in the HR master (case-insensitive).">
               <input className={inputCls} value={form.eligible_locations} onChange={(e) => set('eligible_locations', e.target.value)} />
             </Field>
@@ -166,7 +172,7 @@ export default function EventSettings() {
           </fieldset>
         </Card>
         <Card title="Registration form" className="mt-6">
-          <fieldset disabled={ro || locked} className="grid gap-5 md:grid-cols-2">
+          <fieldset disabled={ro || locked} className="grid grid-cols-1 gap-5 md:grid-cols-2">
             <Field label="Allowed email domains" hint="Comma-separated. Only these addresses can register, e.g. apisindia.com.">
               <input className={inputCls} value={form.allowed_email_domains} onChange={(e) => set('allowed_email_domains', e.target.value)} />
             </Field>

@@ -54,7 +54,7 @@ export function ShareLink() {
   const text = announcement(event, url)
   return (
     <Card title="Share with employees" className="mb-6">
-      <div className="grid gap-6 md:grid-cols-[1fr_auto]">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[1fr_auto]">
         <div className="space-y-4">
           <p className="text-sm text-muted">One link for everyone. Each person fills it once; repeats by employee ID or email are blocked automatically.</p>
           <div className="flex flex-wrap items-center gap-2">

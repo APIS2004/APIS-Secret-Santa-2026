@@ -9,7 +9,8 @@ Your new colleague is:{% else %}Your Secret Santa assignment is here. Your assig
 {% if recipient_gift_preference %}Would like: {{ recipient_gift_preference }}
 {% endif %}{% if recipient_interests %}Interests: {{ recipient_interests }}
 {% endif %}{% if recipient_wishlist %}Wishlist: {{ recipient_wishlist }}
-{% endif %}{% if recipient_avoid %}Please avoid: {{ recipient_avoid }}
+{% endif %}{% for link in recipient_links %}Gift idea link: {{ link }}
+{% endfor %}{% if recipient_avoid %}Please avoid: {{ recipient_avoid }}
 {% endif %}
 {% if event_date %}Gift exchange: {{ event_date }}
 {% endif %}{% if gift_budget %}Gift budget: {{ gift_budget }}

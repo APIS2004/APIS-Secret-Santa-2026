@@ -3,10 +3,18 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { ApiError, api, fmtDate, fmtDateTime, setCsrf } from '../api'
 import { Buzzy, BuzzySays } from '../components/buzzy'
 import { motion } from 'motion/react'
+import { EASE } from '../components/motion'
 import { GoldenBox, celebrate } from '../components/festive'
 import { Alert, Button, Field, inputCls } from '../components/ui'
 import { CalendarLink, Panel, PreferenceFields, Shell, type Prefs } from './EmployeePages'
 import { PhotoPicker } from './PhotoPicker'
+import { LinkList } from '../components/links'
+import { SantaChat } from './SantaChat'
+import { ThankYouWall } from './Wall'
+import { ShareCardButton, SoundToggle, buzz, playChime } from '../components/delight'
+import { GIFT_VT } from '../components/transitions'
+import { DUR, reducedMotion } from '../components/motion'
+import { GiftDeskMeter, WrapStages } from './GiftProgress'
 import { RULES, RuleIcon, Timeline, exchangeStart } from './Welcome'
 
 const h3 = 'font-display text-3xl text-ink'
@@ -23,7 +31,7 @@ function DrawRing({ to }: { to: string }) {
       <svg width="170" height="170" viewBox="0 0 170 170" className="-rotate-90">
         <circle cx="85" cy="85" r="74" stroke="#e3e8e5" strokeWidth="12" fill="none" />
         <motion.circle cx="85" cy="85" r="74" stroke="#1d6b52" strokeWidth="12" fill="none" strokeLinecap="round" strokeDasharray={c}
-          initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - frac) }} transition={{ duration: 1.6, ease: [.2, .8, .2, 1], delay: .3 }} />
+          initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - frac) }} transition={{ duration: 1.6, ease: EASE, delay: .3 }} />
       </svg>
       <div className="absolute inset-0 grid place-content-center text-center">
         <b className="font-display block whitespace-nowrap text-[34px] text-ink">{days}d {hours}h</b>
@@ -40,12 +48,18 @@ interface Me {
   registration_open: boolean
   can_edit_wishes: boolean
   can_withdraw: boolean
-  registration: null | { status: string; confirmed: boolean; gift_preference: string | null; interests: string | null; avoid: string | null; wishlist: string | null; has_image: boolean; gift_ready: boolean; gift_dropped: boolean }
+  registration: null | { status: string; confirmed: boolean; gift_preference: string | null; interests: string | null; avoid: string | null; wishlist: string | null; wishlist_links: string[]; has_image: boolean; gift_ready: boolean; gift_dropped: boolean }
   assignment_available: boolean
   /** 'today' on the gift exchange day, 'after' once it has passed (IST); only after the draw is out. */
   event_day: 'today' | 'after' | null
   /** HR has revealed Secret Santas and this person had one. */
   santa_revealed: boolean
+  /** Anonymous Santa chat: off, open, or closed (read-only after the event). */
+  chat: 'off' | 'open' | 'closed'
+  /** Thank-you wall is open (exchange day onwards, participants only). */
+  wall: boolean
+  /** Exchange day only: gifts handed in at the HR desk, as counts. */
+  gift_desk: { in: number; total: number } | null
   feedback_open: boolean
   feedback_submitted: boolean
   announcements: { id: number; title: string; body: string | null; created_at: string }[]
@@ -65,6 +79,7 @@ interface Match {
   gift_preference: string | null
   interests: string | null
   wishlist: string | null
+  wishlist_links: string[]
   avoid: string | null
   has_image: boolean
 }
@@ -131,6 +146,25 @@ export default function MyPage() {
   }, [])
   useEffect(load, [load])
 
+  // The live draw moment: once the countdown to the draw is over, check every 20 seconds (for up to 10 minutes).
+  const [arrived, setArrived] = useState(false)
+  const releaseAt = me?.stage === 'waiting' ? me.event.assignment_release_at : null
+  useEffect(() => {
+    if (!releaseAt) return
+    const at = new Date(releaseAt).getTime()
+    if (Date.now() - at > 10 * 60_000) return
+    let timer = 0
+    const check = () => {
+      if (Date.now() < at) { timer = window.setTimeout(check, Math.min(at - Date.now() + 500, 60_000)); return }
+      if (Date.now() - at > 10 * 60_000) return
+      api<Me>('/portal/me').then((r) => {
+        if (r.stage === 'revealed') { setArrived(true); setMe(r) } else timer = window.setTimeout(check, 20_000)
+      }).catch(() => { timer = window.setTimeout(check, 20_000) })
+    }
+    timer = window.setTimeout(check, Math.max(0, at - Date.now()) + 500)
+    return () => window.clearTimeout(timer)
+  }, [releaseAt])
+
   if (error) return <Shell><Panel><Alert tone="error">{error}</Alert></Panel></Shell>
   if (me === undefined) return <Shell><Panel><div className="skeleton h-48 rounded-xl" /></Panel></Shell>
   if (me === null) return <Shell title="My Secret Santa page" lead="Your personal page: your status, your gift hints and, after the draw, your Golden Gift."><Panel><RequestLink /></Panel></Shell>
@@ -138,15 +172,18 @@ export default function MyPage() {
   const ev = me.event
   const countdownTo = me.stage === 'waiting' && ev.assignment_release_at ? ev.assignment_release_at : exchangeStart(ev)
   return (
-    <Shell wide countdownTo={countdownTo} countdownLabel={me.stage === 'waiting' && ev.assignment_release_at ? 'to the draw' : 'to the gift exchange'}
+    <Shell wide compact countdownTo={countdownTo} snowTo={exchangeStart(ev)} countdownLabel={me.stage === 'waiting' && ev.assignment_release_at ? 'to the draw' : 'to the gift exchange'}
       title={<>Hello {me.employee.first_name}</>}
       kicker={{ not_registered: 'Not registered', confirm_email: 'Almost in: confirm your email', waiting: 'You are in the draw', not_in_draw: 'Not in this year\'s draw', revealed: 'Your Golden Gift is open', completed: 'Thank you for taking part' }[me.stage]}
       lead="This is your own Secret Santa page. Only you can see it.">
       <div className="space-y-6">
-        <Panel>
-          <h3 className="text-lg font-semibold text-ink">Your journey</h3>
-          <div className="mt-7"><Timeline event={ev} current={STAGE_STEP[me.stage]} /></div>
-        </Panel>
+        {/* The card that matters right now comes first (Golden Gift, waiting room, event day); context follows. */}
+        {me.event_day === 'today' && (me.stage === 'revealed' || me.stage === 'completed') && <EventDay me={me} />}
+        {me.santa_revealed && <SantaReveal me={me} />}
+        {me.gift_desk && <GiftDeskMeter desk={me.gift_desk} />}
+        <StageView me={me} reload={load} setMe={setMe} arrived={arrived} />
+        {me.wall && <ThankYouWall />}
+        {me.chat !== 'off' && <SantaChat />}
         {me.announcements.length > 0 && (
           <Panel>
             <div className="flex items-center gap-3"><RuleIcon d="M3 11l18-8v18L3 13zM7 12v7" /><h3 className="text-lg font-semibold text-ink">From the HR team</h3></div>
@@ -159,9 +196,10 @@ export default function MyPage() {
             </ul>
           </Panel>
         )}
-        {me.event_day === 'today' && (me.stage === 'revealed' || me.stage === 'completed') && <EventDay me={me} />}
-        {me.santa_revealed && <SantaReveal me={me} />}
-        <StageView me={me} reload={load} setMe={setMe} />
+        <Panel>
+          <h3 className="text-lg font-semibold text-ink">Your journey</h3>
+          <div className="mt-7"><Timeline event={ev} current={STAGE_STEP[me.stage]} /></div>
+        </Panel>
         <Details me={me} />
         <div className="flex justify-center">
           <button className="rounded-full px-4 py-2 text-sm font-semibold text-muted transition hover:bg-paper hover:text-ink" onClick={async () => { await api('/portal/logout', { method: 'POST' }); setCsrf(null); setMe(null) }}>Sign out on this device</button>
@@ -171,7 +209,7 @@ export default function MyPage() {
   )
 }
 
-function StageView({ me, reload, setMe }: { me: Me; reload: () => void; setMe: (m: Me) => void }) {
+function StageView({ me, reload, setMe, arrived }: { me: Me; reload: () => void; setMe: (m: Me) => void; arrived?: boolean }) {
   switch (me.stage) {
     case 'not_registered':
       return (
@@ -208,7 +246,7 @@ function StageView({ me, reload, setMe }: { me: Me; reload: () => void; setMe: (
     case 'not_in_draw':
       return <Panel><BuzzySays mood="think">The draw is done, but you are not in it this year. If you think this is a mistake, please contact the HR team.</BuzzySays></Panel>
     case 'revealed':
-      return <Revealed me={me} setMe={setMe} />
+      return <Revealed me={me} setMe={setMe} arrived={arrived} />
     case 'completed':
       return (
         <>
@@ -253,7 +291,7 @@ function EventDay({ me }: { me: Me }) {
           </ul>
           {!r?.gift_dropped && <p className="mt-5 rounded-xl bg-honey-300/15 px-4 py-3 text-sm text-honey-300">Your gift has not reached the desk yet. Please hand it in before the exchange so nobody is left out.</p>}
         </div>
-        <Buzzy mood="cheer" size={170} className="mx-auto" />
+        <Buzzy mood="cheer" size={170} className="buzzy-dance mx-auto" />
       </div>
     </Panel>
   )
@@ -296,9 +334,17 @@ function SantaReveal({ me }: { me: Me }) {
   )
 }
 
-function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?: boolean }) {
-  const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+function Revealed({ me, setMe, quiet, arrived }: { me: Me; setMe: (m: Me) => void; quiet?: boolean; arrived?: boolean }) {
+  const reduced = reducedMotion()
   const seenKey = `gg-opened-${me.employee.employee_code}`
+  // The envelope arrives when the draw lands while the page is open, and on the first visit after it.
+  const [envelope, setEnvelope] = useState(() => !quiet && !reduced && (!!arrived || !localStorage.getItem(seenKey)))
+  useEffect(() => {
+    if (!envelope) return
+    buzz([30, 60, 30])
+    const t = window.setTimeout(() => setEnvelope(false), 2800)
+    return () => window.clearTimeout(t)
+  }, [envelope])
   const [match, setMatch] = useState<Match | null>(null)
   const [phase, setPhase] = useState<'closed' | 'opening' | 'open'>(() => (quiet || localStorage.getItem(seenKey) ? 'open' : 'closed'))
   const [error, setError] = useState<string | null>(null)
@@ -309,12 +355,34 @@ function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?
 
   const open = (skip = false) => {
     localStorage.setItem(seenKey, '1')
-    if (skip || reduced) { setPhase('open'); return }
+    if (skip) { setPhase('open'); return }
     setPhase('opening')
+    buzz([20, 50, 20])
+    playChime(0.85)
+    setTimeout(() => buzz([40, 40, 90]), 850)
     api<Match>('/portal/assignment').then(setMatch).catch((e) => setError(e instanceof Error ? e.message : String(e)))
     setTimeout(() => celebrate({ y: 0.45, big: true }), 850)
-    setTimeout(() => setPhase('open'), 1500)
+    // Reduced motion: no confetti or lid; the box glows, then the name fades in.
+    setTimeout(() => setPhase('open'), reduced ? DUR.reveal * 1000 : 1500)
   }
+
+  if (envelope && phase === 'closed')
+    return (
+      <Panel dark className="relative overflow-hidden py-12 text-center">
+        <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-medium ring-1 ring-white/15"><i className="live-dot h-2 w-2 rounded-full bg-[#5ee19a]" />The draw is done</span>
+        <h2 className="font-display mt-4 text-5xl sm:text-6xl">Special delivery!</h2>
+        <p className="mt-3 text-lg text-white/75" role="status">Buzzy is bringing your match.</p>
+        <div className="env-fly env-out relative mx-auto mt-8 h-56 w-72" aria-hidden="true">
+          <svg viewBox="0 0 240 160" className="h-full w-full drop-shadow-[0_24px_30px_rgba(0,0,0,.35)]">
+            <rect x="10" y="20" width="220" height="130" rx="10" fill="#fff8e6" />
+            <path d="M10 140 L120 70 L230 140" fill="none" stroke="#e6d6ac" strokeWidth="3" />
+            <path className="env-flap" d="M10 22 L120 100 L230 22 Z" fill="#f3e3b8" stroke="#e6d6ac" strokeWidth="3" />
+            <circle cx="120" cy="96" r="17" fill="#c8102e" /><path d="M112 96h16M120 88v16" stroke="#ffd45a" strokeWidth="3" strokeLinecap="round" />
+          </svg>
+          <div className="absolute -right-10 -top-14"><Buzzy mood="excited" size={92} /></div>
+        </div>
+      </Panel>
+    )
 
   if (phase !== 'open')
     return (
@@ -326,10 +394,13 @@ function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?
           className={`relative mx-auto mt-6 grid h-72 w-72 cursor-pointer place-items-center rounded-full focus-visible:outline-offset-8 ${phase === 'opening' ? 'gift-opening' : ''}`}>
           <span className="gg-rays pointer-events-none absolute -inset-12 opacity-70" aria-hidden="true" />
           {/* The bob is on the artwork, not the button, so the tap target stays still. */}
-          <span className={`relative block transition-transform duration-300 hover:scale-105 ${phase === 'opening' ? '' : 'gift-idle'}`}><GoldenBox size={230} /></span>
+          <span style={GIFT_VT} className={`relative block transition-transform duration-300 hover:scale-105 ${phase === 'opening' ? 'rm-glow' : 'gift-idle'}`}><GoldenBox size={230} /></span>
         </button>
         <div className="pointer-events-none absolute bottom-10 right-[8%] hidden sm:block" aria-hidden="true"><Buzzy mood={phase === 'opening' ? 'cheer' : 'excited'} size={96} enter /></div>
-        <div><button type="button" className="mt-4 rounded-full px-4 py-2 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white" onClick={() => open(true)}>Skip the animation</button></div>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <button type="button" className="rounded-full px-4 py-2 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white" onClick={() => open(true)}>Skip the animation</button>
+          <SoundToggle className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white" />
+        </div>
       </Panel>
     )
 
@@ -353,12 +424,20 @@ function Revealed({ me, setMe, quiet }: { me: Me; setMe: (m: Me) => void; quiet?
                     <dt className="text-[13px] font-semibold text-holly-700">Please avoid</dt><dd className="mt-0.5 whitespace-pre-line font-semibold text-ink">{match.avoid}</dd>
                   </motion.div>
                 )}
-                {!match.gift_preference && !match.interests && !match.wishlist && !match.avoid && <p className="text-muted sm:col-span-2">No hints this time. A thoughtful surprise it is!</p>}
+                {match.wishlist_links.length > 0 && (
+                  <motion.div className="sm:col-span-2" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .7 }}>
+                    <dt className="mb-2 text-[13px] text-muted">Gift ideas they linked</dt><dd><LinkList links={match.wishlist_links} /></dd>
+                  </motion.div>
+                )}
+                {!match.gift_preference && !match.interests && !match.wishlist && !match.avoid && !match.wishlist_links.length && <p className="text-muted sm:col-span-2">No hints this time. A thoughtful surprise it is!</p>}
               </dl>
             </div>
             <div className="space-y-4">
               {match.has_image && <figure><img src="/api/v1/portal/assignment/image" alt={`Gift idea shared by ${match.recipient_name}`} className="w-full rounded-2xl object-cover ring-1 ring-paper-200" /><figcaption className="mt-1.5 text-[13px] text-muted">A gift idea they shared</figcaption></figure>}
               <BuzzySays mood="shush" size={70}>Keep it secret!</BuzzySays>
+              <ShareCardButton firstName={me.employee.first_name} eventName={ev(me).name}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-ink ring-1 ring-inset ring-paper-200 transition hover:bg-paper disabled:opacity-60" />
+              <p className="text-center text-xs text-muted">The card never shows who you are giving to.</p>
             </div>
           </div>
         )}
@@ -374,7 +453,8 @@ function GiftReady({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
   return (
     <Panel>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
+        <WrapStages stage={me.registration?.gift_dropped ? 3 : ready ? 2 : 1} />
+        <div className="min-w-0 flex-1">
           <h3 className={h3}>{me.registration?.gift_dropped ? 'Gift received at the desk' : ready ? 'Gift ready. Well done!' : 'Got your gift?'}</h3>
           <p className="mt-2 text-[15px] text-muted">
             {me.registration?.gift_dropped ? 'HR has your gift. See you at the exchange!' : ready ? 'Remember to drop it at the collection point before the exchange.'
@@ -394,18 +474,19 @@ function GiftReady({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
 
 function WishesEditor({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
   const r = me.registration!
-  const [v, setV] = useState<Prefs>({ gift_preference: r.gift_preference ?? '', interests: r.interests ?? '', avoid: r.avoid ?? '', wishlist: r.wishlist ?? '' })
+  const [v, setV] = useState<Prefs>({ gift_preference: r.gift_preference ?? '', interests: r.interests ?? '', avoid: r.avoid ?? '', wishlist: r.wishlist ?? '', wishlist_links: r.wishlist_links ?? [] })
   const [photo, setPhoto] = useState<string | null>(null)
   const [removePhoto, setRemovePhoto] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
+  const [ok, setOk] = useState(true)
   const [open, setOpen] = useState(false)
   async function save(e: FormEvent) {
     e.preventDefault(); setBusy(true); setMsg(null)
     try {
-      setMe(await api<Me>('/portal/wishes', { method: 'PUT', body: { ...v, gift_image: photo, remove_image: removePhoto } }))
-      setMsg('Saved. Your Secret Santa will see these.'); setPhoto(null); setRemovePhoto(false)
-    } catch (err) { setMsg(err instanceof Error ? err.message : String(err)) } finally { setBusy(false) }
+      setMe(await api<Me>('/portal/wishes', { method: 'PUT', body: { ...v, wishlist_links: v.wishlist_links.filter((l) => l.trim()), gift_image: photo, remove_image: removePhoto } }))
+      setMsg('Saved. Your Secret Santa will see these.'); setOk(true); setPhoto(null); setRemovePhoto(false); setOpen(false)
+    } catch (err) { setMsg(err instanceof Error ? err.message : String(err)); setOk(false) } finally { setBusy(false) }
   }
   return (
     <Panel>
@@ -421,6 +502,7 @@ function WishesEditor({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
           {([['Would enjoy', r.gift_preference], ['Interests', r.interests], ['Please avoid', r.avoid], ['Wishlist', r.wishlist]] as const).map(([k, val]) => (
             <div key={k} className={`rounded-2xl p-4 ${k === 'Please avoid' && val ? 'bg-holly-50' : 'bg-paper'}`}><dt className="text-[13px] text-muted">{k}</dt><dd className="mt-0.5 whitespace-pre-line font-semibold text-ink">{val || <span className="font-normal text-slate-400">Not added</span>}</dd></div>
           ))}
+          {r.wishlist_links?.length > 0 && <div className="rounded-2xl bg-paper p-4 sm:col-span-2"><dt className="mb-2 text-[13px] text-muted">Gift idea links</dt><dd><LinkList links={r.wishlist_links} /></dd></div>}
           {r.has_image && <div className="rounded-2xl bg-paper p-4 sm:col-span-2"><dt className="text-[13px] text-muted">Gift picture</dt><dd className="mt-2"><img src="/api/v1/portal/my-image" alt="Your gift picture" className="h-28 rounded-lg object-cover" /></dd></div>}
         </dl>
       ) : (
@@ -436,7 +518,7 @@ function WishesEditor({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
           </div>
         </form>
       )}
-      {msg && <div className="mt-4"><Alert tone="success">{msg}</Alert></div>}
+      {msg && <div className="mt-4"><Alert tone={ok ? 'success' : 'error'}>{msg}</Alert></div>}
     </Panel>
   )
 }
@@ -467,7 +549,7 @@ function Details({ me }: { me: Me }) {
         <div>
           <h3 className={h3}>The details</h3>
           <dl className="mt-4 divide-y divide-paper-200 text-[15px]">
-            {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-3"><dt className="text-muted">{k}</dt><dd className="text-right font-semibold text-ink">{v}</dd></div>)}
+            {rows.map(([k, v]) => <div key={k} className="flex flex-col gap-0.5 py-3 sm:flex-row sm:justify-between sm:gap-4"><dt className="text-muted">{k}</dt><dd className="font-semibold text-ink sm:text-right">{v}</dd></div>)}
           </dl>
           {e.instructions && <p className="mt-4 whitespace-pre-line rounded-2xl bg-paper p-4 text-[15px] text-ink">{e.instructions}</p>}
           {e.event_date && <div className="mt-5"><CalendarLink /></div>}

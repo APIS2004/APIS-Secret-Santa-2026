@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { motion } from 'motion/react'
+import { Buzzy } from './buzzy'
+import { EASE } from './motion'
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'success' | 'ghost'
 
@@ -94,7 +96,7 @@ export function CountUp({ value }: { value: number }) {
 export function Stat({ label, value, hint, tone = 'navy' }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'navy' | 'green' | 'orange' | 'red' }) {
   const color = { navy: 'text-ink', green: 'text-pine-700', orange: 'text-amber-700', red: 'text-holly-600' }[tone]
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45, ease: [.2, .8, .2, 1] }}
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45, ease: EASE }}
       className="rounded-2xl bg-white p-5 ring-1 ring-paper-200">
       <div className="text-[13.5px] font-medium text-muted">{label}</div>
       <div className={`mt-1.5 text-[32px] font-bold leading-tight tracking-tight tabular-nums ${color}`}>{typeof value === 'number' ? <CountUp value={value} /> : value}</div>
@@ -199,7 +201,12 @@ export function useConfirm() {
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="rounded-2xl border border-dashed border-[#cfd8d3] bg-paper p-10 text-center text-sm text-muted">{children}</div>
+  return (
+    <div className="rounded-2xl border border-dashed border-[#cfd8d3] bg-paper p-8 text-center text-sm text-muted">
+      <Buzzy mood="think" size={68} className="mx-auto mb-2" />
+      {children}
+    </div>
+  )
 }
 
 export function Spinner() {
@@ -212,7 +219,7 @@ export function Spinner() {
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .4, ease: [.2, .8, .2, 1] }}
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .4, ease: EASE }}
       className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="text-[26px] font-bold leading-tight tracking-tight text-ink">{title}</h1>
@@ -232,7 +239,7 @@ export function Table({ head, children, empty }: { head: ReactNode[]; children: 
         </thead>
         <tbody className="divide-y divide-paper-200 [&>tr]:transition-colors [&>tr:hover]:bg-paper/70">{children}</tbody>
       </table>
-      {empty && <div className="p-8 text-center text-sm text-muted">Nothing to show.</div>}
+      {empty && <div className="p-8 text-center text-sm text-muted"><Buzzy mood="sleep" size={60} className="mx-auto mb-2" />Nothing to show yet.</div>}
     </div>
   )
 }

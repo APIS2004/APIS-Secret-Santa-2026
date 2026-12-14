@@ -36,7 +36,7 @@ def reg_out(r: Registration, event) -> dict:
         "location": e.location,
         "status": r.status,
         "approved": r.approved,
-        "has_wishlist": bool(r.wishlist or r.gift_preference or r.interests or r.gift_image_type),
+        "has_wishlist": bool(r.wishlist or r.wishlist_links or r.gift_preference or r.interests or r.gift_image_type),
         "has_image": bool(r.gift_image_type),
         "source": r.source,
         "email_verified": r.email_verified_at is not None,
@@ -45,6 +45,7 @@ def reg_out(r: Registration, event) -> dict:
         "interests": r.interests,
         "avoid": r.avoid,
         "wishlist": r.wishlist,
+        "wishlist_links": r.wishlist_links or [],
         "designation": e.designation,
         "invited_at": r.invited_at,
         "registered_at": r.registered_at,
@@ -72,9 +73,10 @@ def export_registrations(event_id: int, ctx: AdminContext = Depends(hr_admin), d
     audit(db, "registrations.exported", entity="event", entity_id=event.id, **ctx.audit_kwargs)
     db.commit()
     header = ["Employee Code", "Name", "Email", "Department", "Status", "Email confirmed", "Approved", "Source",
-              "Would like", "Interests", "Avoid", "Wishlist", "Registered", "Withdrawn"]
+              "Would like", "Interests", "Avoid", "Wishlist", "Gift links", "Registered", "Withdrawn"]
     data = [[r["employee_code"], r["name"], r["email"], r["department"], r["status"], "Yes" if r["email_verified"] else "No",
              "Yes" if r["approved"] else "No", r["source"], r["gift_preference"], r["interests"], r["avoid"], r["wishlist"],
+             "\n".join(r["wishlist_links"]),
              str(r["registered_at"] or ""), str(r["withdrawn_at"] or "")] for r in rows]
     return xlsx_response("registrations.xlsx", "Registrations", header, data)
 

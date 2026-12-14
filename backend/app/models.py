@@ -3,6 +3,7 @@ from datetime import date, datetime, timezone
 from sqlalchemy import (
     LargeBinary,
     JSON,
+    Index,
     Boolean,
     CheckConstraint,
     Date,
@@ -192,6 +193,8 @@ class Event(Base):
     released_at: Mapped[datetime | None] = mapped_column(TS)
     # After the exchange HR may let each employee see who their Secret Santa was. Off until HR turns it on.
     santas_revealed_at: Mapped[datetime | None] = mapped_column(TS)
+    # Anonymous Santa chat (HR switches it on; off by default so HR decides whether to moderate).
+    chat_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     santas_revealed_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id"))
     participants_approved_at: Mapped[datetime | None] = mapped_column(TS)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
@@ -211,6 +214,8 @@ class Registration(Base):
     interests: Mapped[str | None] = mapped_column(Text)  # hobbies, likes
     avoid: Mapped[str | None] = mapped_column(Text)  # dislikes, allergies
     wishlist: Mapped[str | None] = mapped_column(Text)
+    # Up to three validated http(s) links to gift ideas; shown as simple cards (no scraping).
+    wishlist_links: Mapped[list | None] = mapped_column(JSON)
     source: Mapped[str] = mapped_column(String(16), default="invite", server_default="invite")  # self | invite | hr
     email_verified_at: Mapped[datetime | None] = mapped_column(TS)
     # Optional photo of the gift idea (validated JPEG/PNG/WebP, compressed in the browser). Loaded only on request.
@@ -308,6 +313,46 @@ class Feedback(Base):
     participate_next_year: Mapped[bool | None] = mapped_column(Boolean)
     comments: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class ChatMessage(Base):
+    """One message in the anonymous chat between a Santa and their recipient.
+
+    The pair is stored by employee, so a re-matched leaver's old thread is simply no longer reachable.
+    The recipient never learns who the Santa is from the API; only HR, with assignment-view
+    permission and an audit entry, sees names, and only for reported messages.
+    """
+
+    __tablename__ = "chat_messages"
+    __table_args__ = (
+        CheckConstraint("sender_role in ('santa', 'recipient')", name="ck_chat_sender_role"),
+        Index("ix_chat_messages_pair", "event_id", "santa_employee_id", "recipient_employee_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    santa_employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id", ondelete="CASCADE"))
+    recipient_employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id", ondelete="CASCADE"))
+    sender_role: Mapped[str] = mapped_column(String(10))
+    body: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    reported_at: Mapped[datetime | None] = mapped_column(TS)
+    hidden_at: Mapped[datetime | None] = mapped_column(TS)
+    hidden_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id"))
+
+
+class WallNote(Base):
+    """Exchange-day thank-you wall: short public notes, signed with the writer's name, seen only by participants."""
+
+    __tablename__ = "wall_notes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id", ondelete="CASCADE"))
+    body: Mapped[str] = mapped_column(String(280))
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    hidden_at: Mapped[datetime | None] = mapped_column(TS)
+    hidden_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id"))
 
 
 class AuditLog(Base):

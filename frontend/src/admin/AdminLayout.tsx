@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
+import { EASE } from '../components/motion'
 import { Badge, humanize, Spinner, statusTone } from '../components/ui'
 import { useAdmin } from './AdminContext'
 import { Logo } from '../components/festive'
+import { MilestoneHost } from './Milestone'
+import { Tour } from './Tour'
 
 /** Stroke icons (24px grid), drawn inline so the sidebar needs no icon font. */
 const I: Record<string, string> = {
@@ -17,6 +20,8 @@ const I: Record<string, string> = {
   mail: 'M4 4h16v16H4zM22 6l-10 7L2 6',
   gift: 'M20 12v9H4v-9M2 7h20v5H2zM12 22V7M12 7c-2-5-7-4-5-1M12 7c2-5 7-4 5-1',
   megaphone: 'M3 11l18-8v18L3 13zM7 12v7',
+  chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z',
+  chart: 'M3 3v18h18M8 17V11M13 17V7M18 17v-4',
   star: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z',
   shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
@@ -41,12 +46,16 @@ const nav = [
   { group: 'Christmas' },
   { to: '/admin/gifts', label: 'Gift Register', icon: 'gift' },
   { to: '/admin/announcements', label: 'Announcements', icon: 'megaphone' },
+  { to: '/admin/chat', label: 'Chat & Wall', icon: 'chat' },
+  { to: '/admin/insights', label: 'Insights', icon: 'chart' },
   { to: '/admin/feedback', label: 'Feedback', icon: 'star' },
 ] as ({ to: string; label: string; icon: string; end?: boolean } | { group: string })[]
 const superNav = [
   { to: '/admin/users', label: 'HR Users', icon: 'shield' },
   { to: '/admin/audit', label: 'Audit Log', icon: 'list' },
 ]
+
+const TOUR_NAV: Record<string, string> = { '/admin/event': 'share', '/admin/insights': 'insights' }
 
 export default function AdminLayout() {
   const { user, loading, events, event, selectEvent, logout, can } = useAdmin()
@@ -73,7 +82,7 @@ export default function AdminLayout() {
           <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-3" onClick={() => setOpen(false)}>
             {nav.map((n) => ('group' in n
               ? <div key={n.group} className="px-3 pb-1 pt-4 text-xs font-semibold text-slate-400">{n.group}</div>
-              : <NavLink key={n.to} to={n.to} end={n.end} className={link}><Icon name={n.icon} />{n.label}</NavLink>))}
+              : <NavLink key={n.to} to={n.to} end={n.end} className={link} data-tour={TOUR_NAV[n.to]}><Icon name={n.icon} />{n.label}</NavLink>))}
             {can.superAdmin && (
               <>
                 <div className="px-3 pb-1 pt-4 text-xs font-semibold text-slate-400">Administration</div>
@@ -114,10 +123,12 @@ export default function AdminLayout() {
           )}
         </header>
         <main className="w-full flex-1 bg-paper p-4 lg:p-8">
-          <motion.div key={location.pathname} className="mx-auto max-w-7xl" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .35, ease: [.2, .8, .2, 1] }}>
+          <motion.div key={location.pathname} className="mx-auto max-w-7xl" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .35, ease: EASE }}>
             <Outlet />
           </motion.div>
         </main>
+        <MilestoneHost />
+        {location.pathname === '/admin' && <Tour userKey={user.email} />}
       </div>
     </div>
   )

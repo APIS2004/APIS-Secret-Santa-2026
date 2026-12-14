@@ -98,7 +98,7 @@ export default function Employees() {
         </div>
       )}
       <Card>
-        <div className="mb-4 grid gap-3 md:grid-cols-5">
+        <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-5">
           <input className={`${inputCls} md:col-span-2`} placeholder="Search name, code or email" value={q} onChange={(e) => setQ(e.target.value)} />
           <select className={inputCls} value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Department">
             <option value="">All departments</option>
@@ -169,7 +169,7 @@ export default function Employees() {
 
       <Modal open={!!editing} title={editing?.id ? 'Edit employee' : 'Add employee'} onClose={() => setEditing(null)}>
         {editing && (
-          <form onSubmit={saveEmp} className="grid gap-3 md:grid-cols-2">
+          <form onSubmit={saveEmp} className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {(Object.keys(emptyEmp) as (keyof typeof emptyEmp)[]).map((k) => (
               <Field key={k} label={humanize(k)}>
                 <input className={inputCls} required={k === 'employee_code' || k === 'name'} type={k === 'email' ? 'email' : 'text'} value={editing[k]} onChange={(e) => setEditing({ ...editing, [k]: e.target.value })} />

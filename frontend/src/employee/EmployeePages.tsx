@@ -3,11 +3,15 @@ import { useSearchParams } from 'react-router'
 import { api, exchangeAt, fmtDate, fmtDateTime } from '../api'
 import { Alert, Button, Field, inputCls } from '../components/ui'
 import { Bee, Countdown, Logo, Snow, SuccessCheck, celebrate } from '../components/festive'
+import { snowDensity } from '../components/motion'
+import { VLink } from '../components/transitions'
 
-export function Shell({ children, lead, countdownTo, countdownLabel, wide, hero, kicker, title, actions }: {
+export function Shell({ children, lead, countdownTo, countdownLabel, wide, hero, kicker, title, actions, compact, snowTo }: {
   children: ReactNode
   lead?: ReactNode
   countdownTo?: string | null
+  /** The gift exchange start, for snow that gets heavier as it nears (defaults to countdownTo). */
+  snowTo?: string | null
   countdownLabel?: string
   wide?: boolean
   /** Illustration shown beside the title on large screens. */
@@ -16,34 +20,36 @@ export function Shell({ children, lead, countdownTo, countdownLabel, wide, hero,
   kicker?: ReactNode
   title?: ReactNode
   actions?: ReactNode
+  /** Task pages (join, personal page): a shorter header on phones so the form or status card is on the first screen. */
+  compact?: boolean
 }) {
   const target = countdownTo ? new Date(countdownTo) : null
   const onMyPage = typeof window !== 'undefined' && window.location.pathname.startsWith('/santa')
   return (
     <div className="flex min-h-full flex-col bg-white">
       <header className="night relative overflow-hidden text-white">
-        <Snow density={90} />
+        <Snow density={snowDensity((snowTo ?? countdownTo) ? new Date((snowTo ?? countdownTo)!) : null)} />
         <div className="relative mx-auto max-w-6xl px-5 sm:px-8">
           <div className="flex items-center justify-between gap-4 py-5">
             <a href="/" className="rounded-lg transition hover:opacity-90" aria-label="APIS Secret Santa home"><Logo className="h-11 sm:h-12" /></a>
             {!onMyPage && (
-              <a href="/santa" className="inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/10">My page</a>
+              <VLink to="/santa" className="inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/10">My page</VLink>
             )}
           </div>
-          <div className={`grid items-center gap-10 pb-28 pt-4 sm:pt-8 ${hero ? 'lg:grid-cols-[1.05fr_.95fr] lg:pb-32' : ''}`}>
+          <div className={`grid items-center gap-10 ${compact ? 'pb-16 pt-1 sm:pb-28' : 'pb-28 pt-4'} sm:pt-8 ${hero ? 'lg:grid-cols-[1.05fr_.95fr] lg:pb-32' : ''}`}>
             <div>
               {kicker && (
                 <span className="rise inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-medium text-white ring-1 ring-white/15 backdrop-blur-sm">
                   <i className="live-dot h-2 w-2 rounded-full bg-[#5ee19a]" />{kicker}
                 </span>
               )}
-              <h1 className="rise rise-1 font-display mt-5 text-[44px] text-white sm:text-[60px] lg:text-[72px]">
+              <h1 className={`rise rise-1 font-display ${compact ? 'mt-3 text-[36px]' : 'mt-5 text-[44px]'} text-white sm:mt-5 sm:text-[60px] lg:text-[72px]`}>
                 {title ?? <>Secret Santa <em className="text-honey-300">2026</em></>}
               </h1>
-              {lead && <p className="rise rise-2 mt-5 max-w-xl text-lg leading-relaxed text-white/80">{lead}</p>}
+              {lead && <p className={`rise rise-2 ${compact ? 'mt-3 text-base' : 'mt-5 text-lg'} max-w-xl sm:mt-5 sm:text-lg leading-relaxed text-white/80`}>{lead}</p>}
               {actions && <div className="rise rise-3 mt-8 flex flex-wrap gap-3">{actions}</div>}
               {target && target.getTime() > Date.now() && (
-                <div className="rise rise-4 mt-9"><Countdown to={target} label={countdownLabel ?? 'to the gift exchange'} /></div>
+                <div className={`rise rise-4 mt-9 ${compact ? 'hidden sm:block' : ''}`}><Countdown to={target} label={countdownLabel ?? 'to the gift exchange'} /></div>
               )}
             </div>
             {hero && <div className="rise rise-2 mx-auto hidden w-full max-w-[540px] lg:block">{hero}</div>}
@@ -55,7 +61,7 @@ export function Shell({ children, lead, countdownTo, countdownLabel, wide, hero,
       </header>
       <main className={`relative mx-auto -mt-16 w-full flex-1 ${wide ? 'max-w-6xl' : 'max-w-3xl'} px-5 pb-16 sm:px-8`}>{children}</main>
       <footer className="border-t border-paper-200 bg-paper">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-8 text-sm text-muted sm:flex-row sm:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-8 text-center text-sm text-muted sm:flex-row sm:px-8 sm:text-left">
           <div className="flex items-center gap-2"><Bee size={26} hat={false} /><span>Organised by the HR team, APIS India Limited.</span></div>
           <span>Questions or changes? Please contact HR.</span>
         </div>
@@ -80,9 +86,24 @@ export function Panel({ children, className = '', dark = false }: { children: Re
   )
 }
 
-export type Prefs = { gift_preference: string; interests: string; avoid: string; wishlist: string }
+/** A friendly hint while typing; the server makes the final check. */
+function linkCheck(raw: string): { ok: boolean; msg: string } {
+  const v = raw.trim()
+  if (/\s/.test(v)) return { ok: false, msg: 'A web address has no spaces. Paste the link from your browser.' }
+  try {
+    const u = new URL(/^[a-z]+:\/\//i.test(v) ? v : `https://${v}`)
+    if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) throw new Error()
+    return { ok: true, msg: `Link to ${u.hostname.replace(/^www\./, '')}` }
+  } catch {
+    return { ok: false, msg: 'That does not look like a web address yet.' }
+  }
+}
 
-export function PreferenceFields({ v, set }: { v: Prefs; set: (k: keyof Prefs, val: string) => void }) {
+export type Prefs = { gift_preference: string; interests: string; avoid: string; wishlist: string; wishlist_links: string[] }
+
+export const emptyPrefs: Prefs = { gift_preference: '', interests: '', avoid: '', wishlist: '', wishlist_links: [] }
+
+export function PreferenceFields({ v, set }: { v: Prefs; set: <K extends keyof Prefs>(k: K, val: Prefs[K]) => void }) {
   return (
     <div className="space-y-4">
       <Field label="What would you enjoy?">
@@ -108,6 +129,33 @@ export function PreferenceFields({ v, set }: { v: Prefs; set: (k: keyof Prefs, v
       <Field label="Wishlist" hint="Optional. A couple of specific ideas within the budget.">
         <textarea className={inputCls} rows={2} maxLength={2000} value={v.wishlist} onChange={(e) => set('wishlist', e.target.value)} />
       </Field>
+      <fieldset>
+        <legend className="text-sm font-semibold text-ink">Gift idea links</legend>
+        <p className="mt-1 text-[13px] text-muted">Optional. Up to three shop links, so your Secret Santa can see exactly what you mean.</p>
+        <div className="mt-2 space-y-2">
+          {/* Always one empty box after the last filled one (up to three), so no link is ever hidden. */}
+          {[0, 1, 2].slice(0, Math.min(3, v.wishlist_links.reduce((last, l, i) => (l.trim() ? i : last), -1) + 2)).map((i) => {
+            const val = v.wishlist_links[i] ?? ''
+            const check = linkCheck(val)
+            return (
+              <div key={i}>
+                <div className="relative">
+                  <input type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={500} className={`${inputCls} pr-11`}
+                    aria-label={`Gift idea link ${i + 1}`} aria-describedby={val ? `link-hint-${i}` : undefined} placeholder="https://www.example.com/the-thing-i-would-love"
+                    value={val} onChange={(e) => { const next = [...v.wishlist_links]; next[i] = e.target.value; set('wishlist_links', next) }} />
+                  {val && (
+                    <button type="button" aria-label={`Remove link ${i + 1}`} className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-muted hover:bg-paper hover:text-ink"
+                      onClick={() => set('wishlist_links', v.wishlist_links.filter((_, n) => n !== i))}>
+                      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+                    </button>
+                  )}
+                </div>
+                {val && <p id={`link-hint-${i}`} className={`mt-1 text-[13px] ${check.ok ? 'text-pine-700' : 'text-amber-700'}`}>{check.msg}</p>}
+              </div>
+            )
+          })}
+        </div>
+      </fieldset>
     </div>
   )
 }
