@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import { Buzzy } from '../components/buzzy'
 import { DUR, EASE } from '../components/motion'
@@ -16,19 +16,20 @@ export function Tour({ userKey }: { userKey: string }) {
   const [box, setBox] = useState<DOMRect | null>(null)
   const step = STEPS[i]
 
-  useLayoutEffect(() => {
+  // The page may still be loading, and cards animate in, so keep measuring the target while the step is shown.
+  useEffect(() => {
     if (!step) return
-    const el = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`)
+    let scrolled = false
     const measure = () => {
+      const el = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`)
       const r = el?.getBoundingClientRect()
-      setBox(r && r.width > 0 && r.right > 0 ? r : null)
+      const ok = r && r.width > 0 && r.right > 0 && r.left < window.innerWidth
+      if (ok && !scrolled) { scrolled = true; el!.scrollIntoView({ block: 'nearest' }) }
+      setBox((old) => (!ok ? null : old && old.top === r.top && old.left === r.left && old.width === r.width && old.height === r.height ? old : r))
     }
-    el?.classList.add('coach-target')
-    el?.scrollIntoView({ block: 'nearest' })
     measure()
-    window.addEventListener('resize', measure)
-    window.addEventListener('scroll', measure, true)
-    return () => { el?.classList.remove('coach-target'); window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true) }
+    const t = window.setInterval(measure, 250)
+    return () => window.clearInterval(t)
   }, [step])
 
   useEffect(() => {
@@ -43,15 +44,20 @@ export function Tour({ userKey }: { userKey: string }) {
 
   // Beside the target when there is room, otherwise centred (for example on a phone, where the menu is hidden).
   const w = 320
-  const pos = box
-    ? box.right + w + 24 < window.innerWidth
-      ? { left: box.right + 16, top: Math.max(16, Math.min(box.top, window.innerHeight - 220)) }
-      : { left: Math.max(16, Math.min(box.left, window.innerWidth - w - 16)), top: Math.min(box.bottom + 12, window.innerHeight - 220) }
-    : { left: (window.innerWidth - w) / 2, top: window.innerHeight / 2 - 110 }
+  const vw = window.innerWidth, vh = window.innerHeight, h = 200
+  const left = box ? Math.max(16, Math.min(box.left, vw - w - 16)) : (vw - w) / 2
+  const pos = !box ? { left, top: vh / 2 - h / 2 }
+    : box.right + w + 32 < vw ? { left: box.right + 16, top: Math.max(16, Math.min(box.top, vh - h - 16)) }
+    : box.bottom + h + 20 < vh ? { left, top: box.bottom + 14 }
+    : box.top - h - 20 > 0 ? { left, top: box.top - h - 14 }
+    : { left, top: vh - h - 16 }
 
   return (
     <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-labelledby="tour-title">
-      <div className="absolute inset-0 bg-navy-950/35" onClick={finish} />
+      <div className={`absolute inset-0 ${box ? '' : 'bg-navy-950/35'}`} onClick={finish} />
+      {/* A spotlight on the target: everything around it is dimmed. */}
+      {box && <div className="coach-target pointer-events-none fixed transition-all duration-300" aria-hidden="true"
+        style={{ left: box.left - 6, top: box.top - 6, width: box.width + 12, height: box.height + 12, boxShadow: '0 0 0 9999px rgba(6, 30, 23, .35)' }} />}
       <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: DUR.base, ease: EASE }}
         className="absolute rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-paper-200" style={{ width: w, ...pos }}>
         <div className="flex items-start gap-3">

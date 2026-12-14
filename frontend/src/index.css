@@ -177,8 +177,7 @@ body { @apply bg-white text-ink antialiased; font-feature-settings: "cv11", "ss0
 /* HR milestone stamp. */
 @keyframes stamp { 0% { transform: scale(2.4) rotate(-14deg); opacity: 0; } 60% { transform: scale(.94) rotate(-8deg); opacity: 1; } 100% { transform: scale(1) rotate(-8deg); opacity: 1; } }
 .stamp { animation: stamp .55s var(--ease-out-soft) both; }
-@keyframes coach-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(245, 184, 0, .55); } 50% { box-shadow: 0 0 0 10px rgba(245, 184, 0, 0); } }
-.coach-target { position: relative; z-index: 71; border-radius: 16px; animation: coach-pulse 1.8s ease-in-out infinite; }
+.coach-target { border-radius: 18px; outline: 3px solid var(--color-honey-400); outline-offset: 0; }
 
 /* Buzzy's small dance on the exchange day. */
 @keyframes dance { 0%, 100% { transform: rotate(-6deg) translateY(0); } 25% { transform: rotate(6deg) translateY(-6px); } 50% { transform: rotate(-4deg) translateY(0); } 75% { transform: rotate(5deg) translateY(-4px); } }
