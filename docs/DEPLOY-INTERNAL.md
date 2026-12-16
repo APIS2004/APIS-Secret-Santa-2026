@@ -53,11 +53,15 @@ Daily backup at 21:00 (`sudo crontab -u apis-santa -e`):
 0 21 * * * cd /opt/apis-santa/backend && set -a && . /etc/apis-santa/santa.env && /opt/apis-santa/venv/bin/python scripts/backup_db.py --dest /var/backups/apis-santa --keep 30
 ```
 
-Health and failed-email alert every 5 minutes, in the same crontab. Put the addresses to alert in `santa.env` as `ALERT_EMAILS=first@apisindia.com,second@apisindia.com`. HR hears once after about 15 minutes of no answer, once when it is back, and whenever the number of failed emails goes up (a count only, never names):
+Health and failed-email alert, every 2 minutes, by itself from boot. Put the addresses to alert in `santa.env` as `ALERT_EMAILS=first@apisindia.com,second@apisindia.com`, then:
 
-```text
-*/5 * * * * cd /opt/apis-santa/backend && set -a && . /etc/apis-santa/santa.env && /opt/apis-santa/venv/bin/python scripts/health_alert.py --url http://127.0.0.1:8000 --to "$ALERT_EMAILS" --state /var/lib/apis-santa/health_alert_state.json
+```bash
+sudo cp /opt/apis-santa/deploy/linux/apis-santa-alert.service /opt/apis-santa/deploy/linux/apis-santa-alert.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now apis-santa-alert.timer
+systemctl list-timers apis-santa-alert.timer     # shows the next run, about 2 minutes away
 ```
+
+HR hears once after 3 failed checks in a row (about 6 minutes), once when it is back, and whenever the number of failed emails goes up (a count only, never names). Each run is logged: `journalctl -u apis-santa-alert`.
 
 ## 4. Windows Server
 
@@ -75,7 +79,9 @@ Health and failed-email alert every 5 minutes, in the same crontab. Put the addr
    - Action: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\apis-santa\app\deploy\windows\run-santa.ps1`
    - Settings: restart every 1 minute on failure; do not stop the task if it runs longer than any limit.
 5. Create a task **APIS Secret Santa backup**: daily at 21:00, running `deploy\windows\backup-santa.ps1` the same way.
-   Create a task **APIS Secret Santa alert**: every 5 minutes, running `deploy\windows\alert-santa.ps1` the same way. Set `ALERT_EMAILS` in `santa.env` first.
+   For the alert every 2 minutes, set `ALERT_EMAILS` in `santa.env`, then in an administrator PowerShell run once:
+   `powershell -NoProfile -ExecutionPolicy Bypass -File D:\apis-santa\app\deploy\windows\install-alert-task.ps1 -User <service account>`.
+   It registers the task **APIS Secret Santa alert**, which repeats every 2 minutes with nobody logged on. It asks for the service account's password and hands it to Task Scheduler.
 6. In front of the app, install nginx for Windows and use `deploy\linux\nginx.conf` with Windows certificate paths. Alternatively, use IIS with URL Rewrite and Application Request Routing, proxying to `http://127.0.0.1:8000`. Either way, only the proxy should be reachable from the network; port 8000 stays local.
 
 ## 5. First start checklist

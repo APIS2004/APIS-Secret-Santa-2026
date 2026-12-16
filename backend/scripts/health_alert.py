@@ -1,12 +1,14 @@
 """Email HR when the app stops answering or emails start failing (audit finding OBS-01).
 
-Run it every 5 minutes from cron or Windows Task Scheduler, from the backend folder, with the same
-.env as the app (it sends through the app's own email settings, so it costs nothing extra):
+It runs by itself every 2 minutes once installed on the server: deploy/linux/apis-santa-alert.timer
+(systemd) or deploy/windows/install-alert-task.ps1 (Task Scheduler). By hand, from the backend folder,
+with the same environment as the app (it sends through the app's own email settings, at no extra cost):
 
     python scripts/health_alert.py --url http://127.0.0.1:8000 --to hr.lead@apisindia.com,it.desk@apisindia.com
 
 It sends:
-- "not responding" after 3 failed checks in a row (about 15 minutes), once, and "back up" when it recovers;
+- "not responding" after 3 failed checks in a row (about 6 minutes at one check every 2 minutes), once,
+  and "back up" when it recovers;
 - "emails failed" when the number of failed emails goes up, saying how many, never who or what.
 
 It remembers what it has already reported in a small state file (--state), so it does not repeat itself.
@@ -21,7 +23,7 @@ from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-DOWN_AFTER = 3  # failed checks in a row before HR is told
+DOWN_AFTER = 3  # failed checks in a row before HR is told: about 6 minutes, so one slow restart does not page anyone
 
 
 def check_health(url: str) -> bool:
