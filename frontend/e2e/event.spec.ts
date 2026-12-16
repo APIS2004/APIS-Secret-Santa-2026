@@ -113,7 +113,7 @@ test('HR sets up, employees register with a photo and confirm, assignments reach
     await e.getByLabel('Employee ID').fill(p.code.toLowerCase())
     if (p === PEOPLE[0]) await shot(e, '05-join-find')
     await e.getByRole('button', { name: 'Find me' }).click()
-    await expect(e.getByText(p.name, { exact: true })).toBeVisible()
+    await expect(e.getByText(p.name.split(' ')[0], { exact: true })).toBeVisible()
     if (p === PEOPLE[2]) await e.getByLabel('Your email address').fill(p.email)
     if (p === PEOPLE[0]) await shot(e, '06-join-is-this-you')
     await e.getByRole('button', { name: 'Yes, that is me' }).click()

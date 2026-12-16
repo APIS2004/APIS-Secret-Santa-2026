@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 from openpyxl import Workbook
 from openpyxl.styles import Font
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.models import Event, EventStatus
@@ -23,7 +23,15 @@ def current_event_or_none(db: Session, event_id: int | None) -> Event | None:
 
 
 def get_event(db: Session, event_id: int, *, lock: bool = False) -> Event:
-    stmt = select(Event).where(Event.id == event_id)
+    """Load an event. With lock=True, no other request can change the database until this one commits.
+
+    PostgreSQL locks the row (SELECT ... FOR UPDATE). SQLite ignores FOR UPDATE, so there a no-op write
+    takes the database write lock first: a second request (a double click on Generate or Release) waits
+    here, then reads the state the first one left and is refused or repeats it cleanly (CON-01, CON-02).
+    """
+    if lock and db.get_bind().dialect.name == "sqlite":
+        db.execute(text("UPDATE events SET id = id WHERE id = :id"), {"id": event_id})
+    stmt = select(Event).where(Event.id == event_id).execution_options(populate_existing=True)
     if lock:
         stmt = stmt.with_for_update()
     event = db.scalar(stmt)

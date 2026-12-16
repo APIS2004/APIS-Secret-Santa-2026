@@ -53,6 +53,12 @@ Daily backup at 21:00 (`sudo crontab -u apis-santa -e`):
 0 21 * * * cd /opt/apis-santa/backend && set -a && . /etc/apis-santa/santa.env && /opt/apis-santa/venv/bin/python scripts/backup_db.py --dest /var/backups/apis-santa --keep 30
 ```
 
+Health and failed-email alert every 5 minutes, in the same crontab. Put the addresses to alert in `santa.env` as `ALERT_EMAILS=first@apisindia.com,second@apisindia.com`. HR hears once after about 15 minutes of no answer, once when it is back, and whenever the number of failed emails goes up (a count only, never names):
+
+```text
+*/5 * * * * cd /opt/apis-santa/backend && set -a && . /etc/apis-santa/santa.env && /opt/apis-santa/venv/bin/python scripts/health_alert.py --url http://127.0.0.1:8000 --to "$ALERT_EMAILS" --state /var/lib/apis-santa/health_alert_state.json
+```
+
 ## 4. Windows Server
 
 1. Create these folders:
@@ -69,6 +75,7 @@ Daily backup at 21:00 (`sudo crontab -u apis-santa -e`):
    - Action: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\apis-santa\app\deploy\windows\run-santa.ps1`
    - Settings: restart every 1 minute on failure; do not stop the task if it runs longer than any limit.
 5. Create a task **APIS Secret Santa backup**: daily at 21:00, running `deploy\windows\backup-santa.ps1` the same way.
+   Create a task **APIS Secret Santa alert**: every 5 minutes, running `deploy\windows\alert-santa.ps1` the same way. Set `ALERT_EMAILS` in `santa.env` first.
 6. In front of the app, install nginx for Windows and use `deploy\linux\nginx.conf` with Windows certificate paths. Alternatively, use IIS with URL Rewrite and Application Request Routing, proxying to `http://127.0.0.1:8000`. Either way, only the proxy should be reachable from the network; port 8000 stays local.
 
 ## 5. First start checklist
@@ -79,6 +86,7 @@ Daily backup at 21:00 (`sudo crontab -u apis-santa -e`):
 - [ ] With `EMAIL_REDIRECT_TO` set to your own address, send a test email from the Email page.
 - [ ] Import the employee master (Employees page; preview, then import).
 - [ ] Run one backup by hand and confirm the file appears.
+- [ ] Run the alert by hand with the app stopped three times: the "not responding" email arrives. Start the app, run it again: "back up" arrives.
 - [ ] Clear `EMAIL_REDIRECT_TO` and restart before opening registration.
 
 ## 6. Running the event safely

@@ -113,11 +113,13 @@ def test_employee_journey_end_to_end(client):
     upload(client, commit=True)
     emp = ids()
 
-    # Step 1: find yourself. Name comes from the master; the email is masked.
+    # Step 1: find yourself. Only the first name and a masked email come back (PRV-01):
+    # an anonymous caller must not learn a colleague's full name, department or designation.
     anon = TestClient(app)
     found = anon.post("/api/v1/public/lookup", json={"employee_code": "ho0001"}).json()
-    assert found["found"] and found["name"] == "Asha Rao" and found["email_masked"] == "a******o@apisindia.com"
+    assert found["found"] and found["first_name"] == "Asha" and found["email_masked"] == "a******o@apisindia.com"
     assert not found["needs_email"] and found["registration_status"] is None
+    assert not {"name", "department", "designation", "reasons"} & set(found)
     assert anon.post("/api/v1/public/lookup", json={"employee_code": "XX999"}).json() == {"found": False, "require_master_match": True}
     assert anon.post("/api/v1/public/lookup", json={"employee_code": "NA0004"}).json()["needs_email"]
 

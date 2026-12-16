@@ -81,7 +81,9 @@ class LookupIn(BaseModel):
 def lookup(body: LookupIn, request: Request, db: Session = Depends(get_db)):
     """Step 1 of the form: find the employee in the HR master so the form can be prefilled.
 
-    Shows the name and department (known inside the office) and only a masked email.
+    Anyone can call this without signing in, so it returns only what the person needs to recognise
+    themselves: the first name and a masked email. Full name, department, designation and the HR
+    reasons for not being eligible are never returned here (audit finding PRV-01).
     """
     limit(request, "public_lookup", 300, 600)  # office NAT: many employees share one address
     event = public_event(db)
@@ -96,13 +98,10 @@ def lookup(body: LookupIn, request: Request, db: Session = Depends(get_db)):
     return {
         "found": True,
         "employee_code": emp.employee_code,
-        "name": emp.name,
-        "department": emp.department,
-        "designation": emp.designation,
+        "first_name": (emp.name or "").split()[0] if (emp.name or "").split() else "",
         "email_masked": mask_email(emp.email),
         "needs_email": not emp.email,
         "eligible": not reasons,
-        "reasons": reasons,
         "registration_status": reg.status if reg else None,
         "confirmed": bool(reg and reg.email_verified_at),
     }

@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 
 from app.api.v1 import assignments, auth, chat, emails, employees, events, operations, portal, public, registrations, reports, wall
 from app.core.config import get_settings
@@ -93,6 +94,13 @@ def create_app() -> FastAPI:
         with SessionLocal() as db:
             db.execute(text("select 1"))
         return {"status": "ok"}
+
+    @app.exception_handler(IntegrityError)
+    async def conflict(request: Request, exc: IntegrityError):
+        # A database rule stopped a duplicate (for example two people pressing the same button at once).
+        # Nothing was saved by this request; say so plainly instead of "Internal Server Error".
+        log.warning("Integrity conflict on %s %s: %s", request.method, request.url.path, exc.orig)
+        return JSONResponse({"detail": "Someone else changed this at the same moment. Refresh the page and try again."}, status_code=409)
 
     @app.exception_handler(404)
     async def not_found(request: Request, exc):
