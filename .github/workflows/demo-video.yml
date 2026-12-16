@@ -1,5 +1,5 @@
 # Records the end-to-end demo video (frontend/demo/demo.spec.ts) with 20 made-up employees
-# against a throwaway database, converts it to MP4, adds a spoken voice-over (Piper, offline, free)
+# against a throwaway database, converts it to MP4, adds a Hinglish voice-over (Piper, offline, free)
 # and attaches both to the run as an artifact.
 # Runs when the demo script changes, or by hand from the Actions tab (Run workflow).
 name: Demo video
@@ -51,9 +51,10 @@ jobs:
         working-directory: frontend
         run: |
           pip install piper-tts==1.9.2
-          python -m piper.download_voices en_GB-alba-medium --data-dir voices || python -m piper_tts.download_voices en_GB-alba-medium --data-dir voices
+          python -m piper.download_voices hi_IN-priyamvada-medium --data-dir voices || python -m piper_tts.download_voices hi_IN-priyamvada-medium --data-dir voices
           python demo/narrate.py demo-results/APIS-Secret-Santa-2026-demo.mp4 demo-results/narration.json \
-            --voice en_GB-alba-medium --voices voices --out demo-results/APIS-Secret-Santa-2026-demo-narrated.mp4
+            --voice hi_IN-priyamvada-medium --script demo/narration-hinglish.json --voices voices \
+            --out demo-results/APIS-Secret-Santa-2026-demo-narrated.mp4
           ls -lh demo-results
       - if: always()
         uses: actions/upload-artifact@v4

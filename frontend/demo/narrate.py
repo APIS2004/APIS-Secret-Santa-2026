@@ -5,7 +5,11 @@ with Piper (free, offline text to speech), and mixes the clips under the silent 
 A clip longer than the gap before the next line is sped up a little (at most 1.3x) so lines never overlap.
 
     python demo/narrate.py demo-results/APIS-Secret-Santa-2026-demo.mp4 demo-results/narration.json \
-        --voice en_GB-alba-medium --voices voices --out demo-results/APIS-Secret-Santa-2026-demo-narrated.mp4
+        --voice hi_IN-priyamvada-medium --script demo/narration-hinglish.json --voices voices \
+        --out demo-results/APIS-Secret-Santa-2026-demo-narrated.mp4
+
+--script maps each English caption to the words actually spoken (here Hinglish, in Devanagari for the
+Hindi voice). A caption missing from it stops the run, so a changed demo never ships a half-English voice.
 """
 
 import argparse
@@ -35,10 +39,18 @@ def main() -> None:
     ap.add_argument("narration")
     ap.add_argument("--voice", default="en_GB-alba-medium")
     ap.add_argument("--voices", default="voices", help="Folder with the downloaded voice")
+    ap.add_argument("--script", help="JSON mapping each English caption to the words to speak")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
     lines = json.loads(Path(args.narration).read_text(encoding="utf-8"))
+    if args.script:
+        spoken = json.loads(Path(args.script).read_text(encoding="utf-8"))
+        missing = [line["text"] for line in lines if line["text"] not in spoken]
+        if missing:
+            raise SystemExit("No spoken line for these captions; add them to the script:\n" + "\n".join(missing))
+        for line in lines:
+            line["text"] = spoken[line["text"]]
     clips = Path(args.out).parent / "voice"
     clips.mkdir(parents=True, exist_ok=True)
     mod = piper_module()

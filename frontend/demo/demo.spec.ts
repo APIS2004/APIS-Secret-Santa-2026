@@ -51,12 +51,15 @@ const pause = (page: Page, ms: number) => page.waitForTimeout(ms)
 const NARRATION = path.resolve(here, '../demo-results/narration.json')
 let T0 = 0
 const LINES: { t: number; text: string }[] = []
+// The voice-over is spoken in Hinglish: each English caption maps to the line the voice reads.
+const HINGLISH: Record<string, string> = JSON.parse(fs.readFileSync(path.resolve(here, 'narration-hinglish.json'), 'utf8'))
 /** Log a line to be spoken now; returns how long to hold the screen so the voice can finish (about 2.6 words a second). */
 function speak(text: string): number {
   const clean = text.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
   if (!clean || !T0) return 0
   LINES.push({ t: (Date.now() - T0) / 1000, text: clean })
-  return clean.split(' ').length * 390 + 900
+  const spoken = HINGLISH[clean] ?? clean
+  return Math.max(clean.split(' ').length, spoken.split(' ').length) * 390 + 900
 }
 const sentence = (title: string, text: string) => (text ? `${title.replace(/[.!?:]$/, '')}. ${text}` : title)
 
@@ -500,7 +503,7 @@ test('APIS Secret Santa 2026: end-to-end demo', async ({ browser }) => {
   await go(page, '/admin', 2600)
   await say(page, 'The whole event, end to end', 'From setup to feedback, in one place, with every email handled for HR.', 4200)
   await card(page, 'Thank you', 'Secret Santa 2026', 'APIS India Limited, Head Office. Organised by the HR team.', 5500,
-    'Voice-over: Piper text to speech, voice en_GB alba (CC BY 4.0, University of Edinburgh). All people shown are made up.')
+    'Voice-over: Piper text to speech, Hindi voice priyamvada (CC BY-NC-SA 4.0). For internal APIS use only. All people shown are made up.')
 
   fs.writeFileSync(NARRATION, JSON.stringify(LINES, null, 1))
   const video = page.video()
