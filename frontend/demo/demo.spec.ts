@@ -46,6 +46,27 @@ function ist(d: Date, dateOnly = false) {
 const decode = (eml: string) => eml.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms)
 
+// Voice-over: each caption and title card is logged with its time from the start of the recording.
+// The Demo video workflow turns the lines into speech (Piper, offline) and lays them under the video.
+const NARRATION = path.resolve(here, '../demo-results/narration.json')
+let T0 = 0
+const LINES: { t: number; text: string }[] = []
+// The voice-over is spoken in Hinglish: each English caption maps to the line the voice reads.
+const HINGLISH: Record<string, string> = JSON.parse(fs.readFileSync(path.resolve(here, 'narration-hinglish.json'), 'utf8'))
+/** Log a line to be spoken now; returns how long to hold the screen so the voice can finish (about 2.6 words a second). */
+function speak(text: string, key = text): number {
+  const clean = text.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+  if (!clean || !T0) return 0
+  // key: the script entry to speak, when the caption itself changes from run to run (a drawn name).
+  const k = key.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+  const spoken = HINGLISH[k]
+  // Stop at once, not 15 minutes later in the voice-over step, when a caption has no Hinglish line.
+  if (spoken === undefined) throw new Error(`No Hinglish line in narration-hinglish.json for: ${k}`)
+  LINES.push({ t: (Date.now() - T0) / 1000, text: k })
+  return Math.max(clean.split(' ').length, spoken.split(' ').length) * 390 + 900
+}
+const sentence = (title: string, text: string) => (text ? `${title.replace(/[.!?:]$/, '')}. ${text}` : title)
+
 /** Waits for the email of this kind sent to this address, and returns its decoded text. */
 async function mail(prefix: string, to: string): Promise<string> {
   for (let i = 0; i < 90; i++) {
@@ -61,34 +82,35 @@ async function mail(prefix: string, to: string): Promise<string> {
 }
 const tokenIn = (text: string) => text.match(/token=([A-Za-z0-9_-]+)/)![1]
 
-/** Recording caption (not part of the app): a small card in the bottom-right corner, so the video explains itself without a voice-over. */
-async function say(page: Page, title: string, text = '', ms = 3200) {
+/** Recording caption (not part of the app): a small card in the bottom-right corner, so the video explains itself even with the sound off. */
+async function say(page: Page, title: string, text = '', ms = 3200, key = '') {
   await page.evaluate(([t, s]) => {
     let el = document.getElementById('demo-cap')
     if (!el) { el = document.createElement('div'); el.id = 'demo-cap'; document.body.appendChild(el) }
     el.setAttribute('style', 'position:fixed;right:22px;bottom:22px;z-index:2147483000;width:min(430px,calc(100vw - 44px));background:rgba(7,37,25,.93);color:#fff;padding:12px 18px 13px;border-radius:16px;font:500 15px/1.45 "Inter Variable",Inter,"Segoe UI",sans-serif;box-shadow:0 24px 60px -20px rgba(0,0,0,.65);pointer-events:none;border:1px solid rgba(255,255,255,.14);transition:opacity .3s')
     el.innerHTML = `<div style="font-weight:700;color:#ffd45a;font-size:14px;letter-spacing:.01em;margin-bottom:3px">${t}</div><div>${s}</div>`
   }, [title, text])
-  await pause(page, ms)
+  await pause(page, Math.max(ms, speak(sentence(title, text), key || sentence(title, text))))
 }
 async function hideCaption(page: Page) {
   await page.evaluate(() => document.getElementById('demo-cap')?.remove())
 }
 
 /** Full-screen title card in the brand colours. */
-async function card(page: Page, kicker: string, title: string, sub: string, ms = 4500) {
-  await page.evaluate(([k, t, s]) => {
+async function card(page: Page, kicker: string, title: string, sub: string, ms = 4500, fine = '') {
+  await page.evaluate(([k, t, s, f]) => {
     document.getElementById('demo-cap')?.remove()
     const el = document.createElement('div')
     el.id = 'demo-card'
     el.setAttribute('style', 'position:fixed;inset:0;z-index:2147483100;display:grid;place-content:center;text-align:center;color:#fff;background:radial-gradient(1100px 520px at 85% -10%,#1d6b52 0%,transparent 60%),linear-gradient(180deg,#082a20 0%,#0d3b2e 60%,#14523f 100%);font-family:"Inter Variable",Inter,"Segoe UI",sans-serif;opacity:0;transition:opacity .6s')
     el.innerHTML = `<div style="display:inline-block;margin:0 auto;padding:7px 16px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);font-size:16px">${k}</div>
       <div style="font-family:'DM Serif Display',Georgia,serif;font-size:84px;line-height:1.05;margin-top:22px">${t}</div>
-      <div style="max-width:760px;margin:20px auto 0;font-size:21px;line-height:1.5;color:rgba(255,255,255,.8)">${s}</div>`
+      <div style="max-width:760px;margin:20px auto 0;font-size:21px;line-height:1.5;color:rgba(255,255,255,.8)">${s}</div>
+      ${f ? `<div style="position:fixed;left:0;right:0;bottom:26px;font-size:13px;color:rgba(255,255,255,.55)">${f}</div>` : ''}`
     document.body.appendChild(el)
     requestAnimationFrame(() => { el.style.opacity = '1' })
-  }, [kicker, title, sub])
-  await pause(page, ms)
+  }, [kicker, title, sub, fine])
+  await pause(page, Math.max(ms, speak(sentence(title, sub))))
   await page.evaluate(() => { const el = document.getElementById('demo-card'); if (el) { el.style.opacity = '0'; setTimeout(() => el.remove(), 600) } })
   await pause(page, 700)
 }
@@ -206,6 +228,7 @@ test('APIS Secret Santa 2026: end-to-end demo', async ({ browser }) => {
     })
   })
   const page = await ctx.newPage()
+  T0 = Date.now() // the recording starts with the page
   const api = await request.newContext({ baseURL: 'http://localhost:8765' })
   const now = new Date()
 
@@ -413,7 +436,8 @@ test('APIS Secret Santa 2026: end-to-end demo', async ({ browser }) => {
   await expect(page.getByText('You are the Secret Santa for')).toBeVisible()
   const recipient = (await page.getByRole('heading', { level: 2 }).first().textContent())?.trim() ?? ''
   await page.getByText('You are the Secret Santa for').scrollIntoViewIfNeeded()
-  await say(page, `She is buying for ${recipient}`, 'With their hints, the things to avoid, and the budget. Only she can see this.', 4600)
+  await say(page, `She is buying for ${recipient}`, 'With their hints, the things to avoid, and the budget. Only she can see this.', 4600,
+    sentence('She is buying for the person named here', 'With their hints, the things to avoid, and the budget. Only she can see this.'))
   await click(page, page.getByRole('button', { name: 'My gift is ready' }), 2000)
   await say(page, 'Gift ready', 'One tap tells HR her gift is bought, and the little box wraps itself with a ribbon.', 3200)
   const chatBox = page.getByLabel('Message', { exact: true })
@@ -483,8 +507,10 @@ test('APIS Secret Santa 2026: end-to-end demo', async ({ browser }) => {
   await say(page, 'Audit log', 'Every sensitive action is recorded: who, what and when. Nobody can quietly look at the mapping.', 4000)
   await go(page, '/admin', 2600)
   await say(page, 'The whole event, end to end', 'From setup to feedback, in one place, with every email handled for HR.', 4200)
-  await card(page, 'Thank you', 'Secret Santa 2026', 'APIS India Limited, Head Office. Organised by the HR team.', 5500)
+  await card(page, 'Thank you', 'Secret Santa 2026', 'APIS India Limited, Head Office. Organised by the HR team.', 5500,
+    'Voice-over: Piper text to speech, Hindi voice priyamvada (CC BY-NC-SA 4.0). For internal APIS use only. All people shown are made up.')
 
+  fs.writeFileSync(NARRATION, JSON.stringify(LINES, null, 1))
   const video = page.video()
   await ctx.close()
   await api.dispose()
