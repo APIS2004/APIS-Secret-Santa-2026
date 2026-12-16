@@ -55,7 +55,7 @@ Audit date: 15 December 2026, commit `7f0a236`.
 
 **OBS-01 (Medium):** nobody is told when email fails or the app stops.
 - **Zero-cost fix:**
-  - A scheduled task on the internal server that calls `/api/health` every 5 minutes and emails HR through the app's own sender after 3 failures.
+  - A scheduled task on the internal server that calls `/api/health` every 2 minutes and emails HR through the app's own sender after 3 failures (done 16 Dec: `scripts/health_alert.py` with a systemd timer or Windows task).
   - A daily summary email to HR of failed emails.
 - **Check:** stop the app, and the alert email arrives.
 

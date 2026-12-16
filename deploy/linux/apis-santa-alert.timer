@@ -1,0 +1,16 @@
+# /etc/systemd/system/apis-santa-alert.timer
+# Runs the health and failed-email check every 2 minutes, from boot, without anyone logged in.
+# Install: sudo cp deploy/linux/apis-santa-alert.* /etc/systemd/system/ && sudo systemctl daemon-reload
+#          sudo systemctl enable --now apis-santa-alert.timer
+# Check:   systemctl list-timers apis-santa-alert.timer   and   journalctl -u apis-santa-alert
+[Unit]
+Description=Run the APIS Secret Santa alert every 2 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=10s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,17 @@
+# /etc/systemd/system/apis-santa-alert.service
+# One health and failed-email check. Started every 2 minutes by apis-santa-alert.timer; do not enable this file itself.
+[Unit]
+Description=APIS Secret Santa health and failed-email alert
+
+[Service]
+Type=oneshot
+User=apis-santa
+Group=apis-santa
+WorkingDirectory=/opt/apis-santa/backend
+EnvironmentFile=/etc/apis-santa/santa.env
+ExecStart=/opt/apis-santa/venv/bin/python scripts/health_alert.py --url http://127.0.0.1:8000 --to ${ALERT_EMAILS} --state /var/lib/apis-santa/health_alert_state.json
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/apis-santa

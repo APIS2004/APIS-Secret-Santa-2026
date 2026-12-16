@@ -1,4 +1,4 @@
-# Health and failed-email alert for Windows (Task Scheduler, every 5 minutes). See docs/DEPLOY-INTERNAL.md.
+# Health and failed-email alert for Windows, run every 2 minutes by the task that install-alert-task.ps1 registers.
 # Put the addresses to alert in santa.env as ALERT_EMAILS=first@apisindia.com,second@apisindia.com
 $ErrorActionPreference = 'Stop'
 $root = 'D:\apis-santa'
