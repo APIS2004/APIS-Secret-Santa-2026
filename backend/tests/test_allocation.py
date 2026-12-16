@@ -174,3 +174,36 @@ def test_repair_refuses_when_too_few_remain():
     ps = people(3)
     with pytest.raises(AllocationError, match="Too few"):
         repair_after_withdrawal(ps, {1: 2, 2: 3, 3: 1}, 2)
+
+
+def test_large_group_matching_does_not_use_recursion():
+    """ALG-01: the fallback matcher once recursed per participant and failed at about 1,000 people.
+
+    Run it under a recursion limit only a little above the current stack depth: any recursive
+    path search fails at once, the iterative one does not care.
+    """
+    import inspect
+    import sys
+
+    from app.services.allocation import _random_matching
+
+    ps = people(1200, depts=["Finance", "Sales", "IT", "HR"])
+    old = sys.getrecursionlimit()
+    sys.setrecursionlimit(len(inspect.stack()) + 60)
+    try:
+        m = _random_matching(ps, avoid_same_department=True)
+    finally:
+        sys.setrecursionlimit(old)
+    assert m is not None
+    check(ps, m, avoid_same_department=True, allow_mutual_pairs=True)  # the caller filters mutual pairs
+
+
+def test_matching_still_finds_the_tight_solution():
+    # Exactly half in one department: every Sales person must give outside and receive from outside.
+    from app.services.allocation import _random_matching
+
+    ps = [Participant(i, "Sales" if i <= 300 else f"D{i}") for i in range(1, 601)]
+    for _ in range(3):
+        m = _random_matching(ps, avoid_same_department=True)
+        assert m is not None
+        check(ps, m, avoid_same_department=True, allow_mutual_pairs=True)  # the caller filters mutual pairs

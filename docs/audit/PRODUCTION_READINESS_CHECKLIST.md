@@ -21,6 +21,8 @@ Audit date: 15 December 2026, commit `7f0a236`. "Met" means verified in this aud
 
 ## Before go-live (in order)
 
+Update 16 Dec: the code parts of steps 3, 5 and 6 are done (see the remediation log in `RISK_REGISTER.md`). Still needed on the server: uncomment the office-network lines in `nginx.conf` and schedule the alert task.
+
 1. IT provides the internal server; install from `docs/DEPLOY-INTERNAL.md` (INF-01).
 2. Make the repository private, protect `main`, turn on Dependabot alerts (SEC-01).
 3. Fix PRV-01: the public lookup shows only found or not found, and the site is reachable from the office network only.

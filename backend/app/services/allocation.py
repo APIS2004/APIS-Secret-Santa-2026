@@ -48,7 +48,11 @@ def minimum_participants(allow_mutual_pairs: bool) -> int:
 
 
 def _single_cycle(people: list[Participant]) -> dict[int, int]:
-    """Sattolo's algorithm: a uniformly random permutation that is one cycle through everyone."""
+    """A uniformly random permutation that is one cycle through everyone.
+
+    Shuffle everyone, then each person gives to the next in line and the last gives to the first.
+    Every one of the (n-1)! cycles is equally likely (checked in tests for n=4).
+    """
     order = list(people)
     _rng.shuffle(order)
     return {order[i].id: order[(i + 1) % len(order)].id for i in range(len(order))}
@@ -64,7 +68,11 @@ def _random_derangement(people: list[Participant]) -> dict[int, int]:
 
 
 def _random_matching(people: list[Participant], avoid_same_department: bool, excluded: Exclusions = NO_EXCLUSIONS) -> dict[int, int] | None:
-    """Kuhn's augmenting-path matching with shuffled edge order. Finds a perfect matching if one exists."""
+    """Kuhn's augmenting-path matching with shuffled edge order. Finds a perfect matching if one exists.
+
+    The path search uses an explicit stack, not recursion: a recursive search can go one level deep
+    per participant and hit Python's recursion limit around 1,000 people (audit finding ALG-01).
+    """
     by_id = {p.id: p for p in people}
     adj: dict[int, list[int]] = {}
     for s in people:
@@ -73,20 +81,42 @@ def _random_matching(people: list[Participant], avoid_same_department: bool, exc
         adj[s.id] = options
     match_of_recipient: dict[int, int] = {}
 
-    def try_assign(santa_id: int, seen: set[int]) -> bool:
-        for r in adj[santa_id]:
-            if r in seen:
-                continue
-            seen.add(r)
-            if r not in match_of_recipient or try_assign(match_of_recipient[r], seen):
-                match_of_recipient[r] = santa_id
-                return True
+    def try_assign(start: int) -> bool:
+        """Depth-first search for an augmenting path from `start`; on success, flip the path."""
+        seen: set[int] = set()
+        stack: list[list[int]] = [[start, 0]]  # [santa, index of the next option to try]
+        via: list[int] = []  # via[k]: the recipient that led from stack[k] to stack[k + 1]
+        while stack:
+            frame = stack[-1]
+            santa, i = frame
+            options = adj[santa]
+            pushed = False
+            while i < len(options):
+                r = options[i]
+                i += 1
+                if r in seen:
+                    continue
+                seen.add(r)
+                frame[1] = i
+                via.append(r)
+                if r not in match_of_recipient:
+                    # Free recipient: every santa on the path takes the recipient after it.
+                    for (s, _), rec in zip(stack, via):
+                        match_of_recipient[rec] = s
+                    return True
+                stack.append([match_of_recipient[r], 0])
+                pushed = True
+                break
+            if not pushed:
+                stack.pop()
+                if via:
+                    via.pop()
         return False
 
     santas = list(by_id)
     _rng.shuffle(santas)
     for s in santas:
-        if not try_assign(s, set()):
+        if not try_assign(s):
             return None
     return {santa: recipient for recipient, santa in match_of_recipient.items()}
 

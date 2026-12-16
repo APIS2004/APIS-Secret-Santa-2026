@@ -15,13 +15,11 @@ interface Found {
   found: boolean
   require_master_match?: boolean
   employee_code?: string
-  name?: string
-  department?: string | null
-  designation?: string | null
+  /** Only the first name: the lookup is public, so it never returns the full name, department or designation. */
+  first_name?: string
   email_masked?: string | null
   needs_email?: boolean
   eligible?: boolean
-  reasons?: string[]
   registration_status?: string | null
   confirmed?: boolean
 }
@@ -121,7 +119,7 @@ export default function Join() {
   }
 
   const say = (mood: Mood, text: ReactNode) => <div className="mb-6"><BuzzySays mood={mood}>{text}</BuzzySays></div>
-  const firstName = me?.name ? me.name.split(' ')[0].charAt(0) + me.name.split(' ')[0].slice(1).toLowerCase() : ''
+  const firstName = me?.first_name ? me.first_name.charAt(0) + me.first_name.slice(1).toLowerCase() : ''
 
   if (event === undefined) return <Shell><Panel><div className="skeleton h-40 rounded-xl" /></Panel></Shell>
   if (event === null || !event.registration_open)
@@ -203,7 +201,7 @@ export default function Join() {
               </div>
             )}
             {me?.found && !me.eligible && me.registration_status !== 'registered' && (
-              <div className="mt-6"><Alert tone="warning">{firstName}, the HR records say you cannot join this event ({(me.reasons ?? []).join(', ').toLowerCase()}). If that is wrong, please contact HR.</Alert></div>
+              <div className="mt-6"><Alert tone="warning">{firstName}, the HR records say you cannot join this event. If that is wrong, please contact HR.</Alert></div>
             )}
             {error && <div className="mt-4"><Alert tone="error">{error}</Alert></div>}
           </form>
@@ -219,10 +217,10 @@ export default function Join() {
                 <div className="rounded-2xl bg-paper p-5 ring-1 ring-paper-200">
                   <div className="flex items-center gap-4">
                     <motion.span initial={{ scale: .5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 18, delay: .1 }}
-                      className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-navy-900 text-xl font-bold text-white" aria-hidden="true">{initials(me.name ?? '')}</motion.span>
+                      className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-navy-900 text-xl font-bold text-white" aria-hidden="true">{initials(firstName)}</motion.span>
                     <div className="min-w-0">
-                      <p className="font-display text-3xl text-ink">{me.name}</p>
-                      <p className="mt-1 text-[15px] text-muted">{[me.designation, me.department].filter(Boolean).join(', ')}</p>
+                      <p className="font-display text-3xl text-ink">{firstName}</p>
+                      <p className="mt-1 text-[15px] text-muted">From the HR records</p>
                     </div>
                   </div>
                   <dl className="mt-5 grid gap-3 sm:grid-cols-2">
