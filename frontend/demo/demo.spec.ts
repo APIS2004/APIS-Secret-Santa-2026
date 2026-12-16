@@ -54,11 +54,15 @@ const LINES: { t: number; text: string }[] = []
 // The voice-over is spoken in Hinglish: each English caption maps to the line the voice reads.
 const HINGLISH: Record<string, string> = JSON.parse(fs.readFileSync(path.resolve(here, 'narration-hinglish.json'), 'utf8'))
 /** Log a line to be spoken now; returns how long to hold the screen so the voice can finish (about 2.6 words a second). */
-function speak(text: string): number {
+function speak(text: string, key = text): number {
   const clean = text.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
   if (!clean || !T0) return 0
-  LINES.push({ t: (Date.now() - T0) / 1000, text: clean })
-  const spoken = HINGLISH[clean] ?? clean
+  // key: the script entry to speak, when the caption itself changes from run to run (a drawn name).
+  const k = key.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+  const spoken = HINGLISH[k]
+  // Stop at once, not 15 minutes later in the voice-over step, when a caption has no Hinglish line.
+  if (spoken === undefined) throw new Error(`No Hinglish line in narration-hinglish.json for: ${k}`)
+  LINES.push({ t: (Date.now() - T0) / 1000, text: k })
   return Math.max(clean.split(' ').length, spoken.split(' ').length) * 390 + 900
 }
 const sentence = (title: string, text: string) => (text ? `${title.replace(/[.!?:]$/, '')}. ${text}` : title)
@@ -79,14 +83,14 @@ async function mail(prefix: string, to: string): Promise<string> {
 const tokenIn = (text: string) => text.match(/token=([A-Za-z0-9_-]+)/)![1]
 
 /** Recording caption (not part of the app): a small card in the bottom-right corner, so the video explains itself even with the sound off. */
-async function say(page: Page, title: string, text = '', ms = 3200) {
+async function say(page: Page, title: string, text = '', ms = 3200, key = '') {
   await page.evaluate(([t, s]) => {
     let el = document.getElementById('demo-cap')
     if (!el) { el = document.createElement('div'); el.id = 'demo-cap'; document.body.appendChild(el) }
     el.setAttribute('style', 'position:fixed;right:22px;bottom:22px;z-index:2147483000;width:min(430px,calc(100vw - 44px));background:rgba(7,37,25,.93);color:#fff;padding:12px 18px 13px;border-radius:16px;font:500 15px/1.45 "Inter Variable",Inter,"Segoe UI",sans-serif;box-shadow:0 24px 60px -20px rgba(0,0,0,.65);pointer-events:none;border:1px solid rgba(255,255,255,.14);transition:opacity .3s')
     el.innerHTML = `<div style="font-weight:700;color:#ffd45a;font-size:14px;letter-spacing:.01em;margin-bottom:3px">${t}</div><div>${s}</div>`
   }, [title, text])
-  await pause(page, Math.max(ms, speak(sentence(title, text))))
+  await pause(page, Math.max(ms, speak(sentence(title, text), key || sentence(title, text))))
 }
 async function hideCaption(page: Page) {
   await page.evaluate(() => document.getElementById('demo-cap')?.remove())
@@ -432,7 +436,8 @@ test('APIS Secret Santa 2026: end-to-end demo', async ({ browser }) => {
   await expect(page.getByText('You are the Secret Santa for')).toBeVisible()
   const recipient = (await page.getByRole('heading', { level: 2 }).first().textContent())?.trim() ?? ''
   await page.getByText('You are the Secret Santa for').scrollIntoViewIfNeeded()
-  await say(page, `She is buying for ${recipient}`, 'With their hints, the things to avoid, and the budget. Only she can see this.', 4600)
+  await say(page, `She is buying for ${recipient}`, 'With their hints, the things to avoid, and the budget. Only she can see this.', 4600,
+    sentence('She is buying for the person named here', 'With their hints, the things to avoid, and the budget. Only she can see this.'))
   await click(page, page.getByRole('button', { name: 'My gift is ready' }), 2000)
   await say(page, 'Gift ready', 'One tap tells HR her gift is bought, and the little box wraps itself with a ribbon.', 3200)
   const chatBox = page.getByLabel('Message', { exact: true })
